@@ -321,6 +321,65 @@ def pedir_razonado(
     return (texto, modelo) if texto else None
 
 
+# ------------------------------------------------------------------ instalación desde el panel
+
+MODELO_RECOMENDADO = "qwen3:4b-instruct"  # ~2.5 GB; rápido y profundo en 15 s en una PC sin tarjeta gráfica
+_instalacion: dict[str, Any] = {"estado": "inactiva"}  # inactiva | descargando | lista | error
+_lock_instalacion = threading.Lock()
+
+
+def ollama_en_marcha() -> bool:
+    try:
+        _pedir("/api/version", None, 2.0)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def progreso_instalacion() -> dict[str, Any]:
+    with _lock_instalacion:
+        return dict(_instalacion)
+
+
+def instalar_modelo(modelo: str = MODELO_RECOMENDADO) -> bool:
+    """Descarga el modelo recomendado en Ollama sin bloquear. False si ya hay una descarga en curso."""
+    with _lock_instalacion:
+        if _instalacion.get("estado") == "descargando":
+            return False
+        _instalacion.clear()
+        _instalacion.update(estado="descargando", modelo=modelo, completado=0, total=0, mensaje="Iniciando…")
+
+    def _descargar() -> None:
+        peticion = urllib.request.Request(
+            f"{url_base()}/api/pull", data=json.dumps({"model": modelo, "stream": True}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "MailSentry/1.0"},
+        )
+        try:
+            with urllib.request.urlopen(peticion, timeout=120) as respuesta:
+                for linea in respuesta:
+                    if not linea.strip():
+                        continue
+                    trozo = json.loads(linea)
+                    if trozo.get("error"):
+                        raise RuntimeError(trozo["error"])
+                    with _lock_instalacion:
+                        _instalacion["mensaje"] = trozo.get("status", "")
+                        if trozo.get("total"):
+                            _instalacion["total"] = int(trozo["total"])
+                            _instalacion["completado"] = int(trozo.get("completed") or 0)
+            with _lock_instalacion:
+                _instalacion.update(estado="lista", mensaje="IA instalada")
+            instalados(refrescar=True)
+            precalentar()
+        except Exception as error:  # noqa: BLE001 - se muestra en el panel
+            log.warning("No se pudo instalar %s: %s", modelo, error)
+            with _lock_instalacion:
+                _instalacion.update(estado="error", mensaje=str(error)[:200])
+
+    threading.Thread(target=_descargar, name="instalar-ia", daemon=True).start()
+    return True
+
+
 def precalentar() -> None:
     """Carga el modelo en memoria al arrancar, sin bloquear: la primera pregunta no espera la carga (~3 s)."""
     def _cargar() -> None:

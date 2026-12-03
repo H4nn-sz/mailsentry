@@ -69,8 +69,8 @@
     <dt>IA conversacional</dt>
     <dd>{% if ia_local.disponible %}<span class="badge b-legitimo"><span class="ico">✓</span>Activa</span>
         <span class="muted">{{ ia_local.modelo }} en Ollama: resúmenes automáticos y <a href="{{ url_for('panel.asistente') }}">asistente</a></span>
-      {% else %}<span class="muted">Apagada. El <a href="{{ url_for('panel.asistente') }}">asistente</a> responde con reglas;
-        instale Ollama para respuestas redactadas por IA.</span>{% endif %}</dd>
+      {% else %}<span class="muted">Apagada. El <a href="{{ url_for('panel.asistente') }}">asistente</a> responde con reglas.</span>
+        {% include "_instalar_ia.html" %}{% endif %}</dd>
   </dl>
 </section>
 

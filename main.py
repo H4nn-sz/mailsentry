@@ -289,22 +289,25 @@ def cmd_actualizar_geoip(args) -> None:
 
 def cmd_agregar_buzon(args) -> None:
     """Asistente en la terminal para conectar un buzón IMAP sin editar archivos."""
-    from mailsentry.conexion_buzones import RE_EMAIL, ErrorConexion, guardar, probar, servidor_sugerido
+    from mailsentry.conexion_buzones import RE_EMAIL, ErrorConexion, conectar_imap, detectar, guardar
 
-    print("Conectar un buzón a MailSentry (solo lectura: no marca, mueve ni borra correos)\n")
+    print("Conectar un buzón a MailSentry (solo lectura: no marca, mueve ni borra correos)")
+    print("Más fácil: abra MailSentry y use la página Buzones.\n")
     correo = input("Correo a vigilar: ").strip().lower()
     if not RE_EMAIL.match(correo):
         sys.exit("Correo inválido.")
-    sugerido = servidor_sugerido(correo)
-    servidor = sugerido if sugerido.startswith("imap.") or sugerido.startswith("outlook.") else (
-        input(f"Servidor IMAP [{sugerido}]: ").strip() or sugerido)
-    if servidor == "imap.gmail.com":
-        print("\nUse una CONTRASEÑA DE APLICACIÓN de Google (16 letras), no su contraseña normal:\n"
-              "  https://myaccount.google.com/apppasswords  (requiere la verificación en 2 pasos)\n")
-    clave = getpass.getpass("Contraseña de aplicación (no se mostrará): ").replace(" ", "")
-    print(f"Probando conexión con {servidor}...")
+    proveedor = detectar(correo)
+    print(f"\nSu correo es de {proveedor.nombre}.")
+    for n, paso in enumerate(proveedor.pasos, 1):
+        print(f"  {n}. {paso['texto']}" + (f"\n     {paso['enlace']}" if paso["enlace"] else ""))
+    if proveedor.tipo != "imap":
+        sys.exit("\nEste correo se conecta desde la página Buzones del panel.")
+    clave = getpass.getpass(f"\n{proveedor.etiqueta_clave} (no se mostrará): ").strip()
+    if " " in clave and len(clave.replace(" ", "")) == 16:
+        clave = clave.replace(" ", "")
+    print("Probando conexión...")
     try:
-        probar(correo, clave, servidor)
+        proveedor, servidor = conectar_imap(correo, clave)
     except ErrorConexion as error:
         sys.exit(str(error))
     configuracion.cargar()  # crea config.toml si no existe

@@ -146,13 +146,15 @@ class TestWeb(unittest.TestCase):
         guardar_tmp = lambda correo, clave, servidor: guardar_original(correo, clave, servidor, raiz=tmp,  # noqa: E731
                                                                  ruta_config=tmp / "config.toml")
         # Contraseña incorrecta: mensaje claro y no se guarda nada
-        with mock.patch.object(cb, "probar", side_effect=cb.ErrorConexion("Correo o contraseña incorrectos.")):
+        with mock.patch.object(cb, "_responde", return_value=True), \
+                mock.patch.object(cb, "probar", side_effect=cb.ErrorConexion("Correo o contraseña incorrectos.")):
             r = c.post("/buzones/conectar", data={"_csrf": token, "correo": "prueba@gmail.com", "clave": "x"},
                        follow_redirects=True)
         self.assertIn("incorrectos", r.get_data(as_text=True))
         self.assertFalse((tmp / ".env").exists())
         # Conexión correcta: se guarda la contraseña en .env y el buzón aparece en la lista
-        with mock.patch.object(cb, "probar"), mock.patch.object(cb, "guardar", side_effect=guardar_tmp), \
+        with mock.patch.object(cb, "_responde", return_value=True), mock.patch.object(cb, "probar"), \
+                mock.patch.object(cb, "guardar", side_effect=guardar_tmp), \
                 mock.patch("mailsentry.ingesta.vigilante.iniciar_en_segundo_plano"):
             r = c.post("/buzones/conectar", data={"_csrf": token, "correo": "prueba@gmail.com",
                                                   "clave": "abcd efgh ijkl mnop"}, follow_redirects=True)
@@ -161,6 +163,14 @@ class TestWeb(unittest.TestCase):
         self.assertIn("imap.gmail.com", html)
         self.assertIn("MAILSENTRY_PASS_PRUEBA_GMAIL_COM=abcdefghijklmnop", (tmp / ".env").read_text(encoding="utf-8"))
         self.assertIn('password_env = "MAILSENTRY_PASS_PRUEBA_GMAIL_COM"', (tmp / "config.toml").read_text(encoding="utf-8"))
+        # El formulario reconoce el proveedor sin enviar la contraseña
+        d = c.get("/buzones/detectar?correo=ana@gmail.com").get_json()
+        self.assertEqual((d["clave"], d["tipo"]), ("gmail", "imap"))
+        self.assertEqual(c.get("/buzones/detectar?correo=no-es-correo").status_code, 400)
+        # Microsoft 365: los Id. mal copiados se explican sin llamar a Microsoft
+        r = c.post("/buzones/conectar-microsoft", data={"_csrf": token, "correo": "ana@empresa.pe", "tenant_id": "abc",
+                                                         "client_id": "x", "secreto": "s"}, follow_redirects=True)
+        self.assertIn("00000000-0000", r.get_data(as_text=True))
         self.app.extensions["mailsentry"].buzones.clear()
 
     def test_zz_alertas_n8n_desde_el_panel(self):

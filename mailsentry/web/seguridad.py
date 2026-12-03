@@ -113,6 +113,8 @@ limitador = LimitadorIntentos()  # por IP: 5 fallos en 5 minutos
 limitador_usuario = LimitadorIntentos(maximo=10, ventana=900)  # por cuenta: frena ataques desde muchas IP
 limitador_api = LimitadorIntentos(maximo=20, ventana=300)  # tokens de API incorrectos por IP
 limitador_asistente = LimitadorIntentos(maximo=30, ventana=300)  # consultas al asistente por usuario
+# Conectar buzones: cada intento prueba una contraseña contra un servidor externo (Google, hosting, Microsoft)
+limitador_buzones = LimitadorIntentos(maximo=8, ventana=600)
 
 
 def huella_sesion(password_hash: str) -> str:

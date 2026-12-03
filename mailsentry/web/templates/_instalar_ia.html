@@ -1,0 +1,23 @@
+{# Activar la IA conversacional sin usar la terminal. Variables: ia_instalacion (estado de la instalación) #}
+{% from "_macros.html" import csrf_input with context %}
+<div class="instalar-ia" data-instalar-ia data-progreso="{{ url_for('panel.progreso_ia') }}">
+  {% if not ia_instalacion.ollama %}
+    <ol class="pasos-gmail">
+      <li>Descargue e instale Ollama (gratis, como cualquier programa):
+        <a href="https://ollama.com/download/windows" target="_blank" rel="noopener noreferrer">abrir ↗</a></li>
+      <li>Vuelva a esta página y pulse <b>Instalar IA</b>: se descarga el modelo recomendado (unos 2.5 GB).</li>
+    </ol>
+    <a class="btn btn-chico mt" href="">Ya instalé Ollama</a>
+  {% elif ia_instalacion.estado == 'descargando' %}
+    <p class="sec" data-mensaje>Descargando la IA…</p>
+    <div class="barra-progreso"><span data-barra style="width:0%"></span></div>
+  {% else %}
+    {% if ia_instalacion.estado == 'error' %}<p class="sec">No se pudo instalar: {{ ia_instalacion.mensaje }}</p>{% endif %}
+    {% if tiene_rol('admin') %}
+    <form method="post" action="{{ url_for('panel.instalar_ia') }}">{{ csrf_input() }}
+      <button class="btn btn-primario btn-chico" type="submit">Instalar IA ({{ ia_instalacion.modelo }}, 2.5 GB)</button>
+    </form>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">Corre en esta PC: el contenido de los correos no sale a internet.</p>
+    {% else %}<p class="sec">Pida a un administrador que instale la IA.</p>{% endif %}
+  {% endif %}
+</div>

@@ -65,6 +65,7 @@ REDIRECTORES_LEGITIMOS = (
     "mandrillapp.com", "hubspotlinks.com", "hs-sites.com", "mailgun.org", "sparkpostmail.com",
     "rs6.net", "exacttarget.com", "mktomail.com", "mkt.com", "brevo.com", "sendibt2.com",
     "sendinblue.com", "awstrack.me", "doppler.com", "fromdoppler.com", "google.com",
+    "customeriomail.com", "ct.sendgrid.net", "click.mlsend.com", "klclick.com", "klclick1.com",
 )
 
 # --------------------------------------------------------------------------
@@ -83,7 +84,9 @@ MARCAS: dict[str, dict] = {
     "Banco de la Nación": {"patrones": ["banco de la nacion"], "dominios": ["bn.com.pe"]},
     "Mibanco": {"patrones": ["mibanco"], "dominios": ["mibanco.com.pe"]},
     "BanBif": {"patrones": ["banbif"], "dominios": ["banbif.com.pe"]},
-    "Yape": {"patrones": ["yape"], "dominios": ["yape.pe", "yape.com.pe", "viabcp.com"]},  # yape.pe confirmado en correo real (DMARC pass)
+    # yape.pe y novedadesyape.pe confirmados en correos reales: DMARC pass, mismos DNS (Azure) que yape.com.pe
+    # y enlaces a yape.onelink.me, el enlace propio de la app de Yape
+    "Yape": {"patrones": ["yape"], "dominios": ["yape.pe", "yape.com.pe", "novedadesyape.pe", "viabcp.com"]},
     "Plin": {"patrones": ["plin"], "dominios": ["interbank.pe", "bbva.pe", "scotiabank.com.pe"], "solo_remitente": True},
     "SUNAT": {"patrones": ["sunat", "superintendencia nacional de aduanas"], "dominios": ["sunat.gob.pe"]},
     "SUNARP": {"patrones": ["sunarp"], "dominios": ["sunarp.gob.pe"]},
@@ -325,5 +328,11 @@ PLATAFORMAS_TRANSACCIONALES = {
     "culqi.com", "niubiz.com.pe", "izipay.pe", "pagoefectivo.pe", "shopify.com", "shopifyemail.com",
     "squareup.com", "paddle.com", "gumroad.com", "hotmart.com", "docusign.net", "docusign.com",
     "calendly.com", "eventbrite.com", "zendesk.com", "freshdesk.com", "intercom.io", "hubspotemail.net",
-    "mailchimp.com", "mcsv.net", "sendgrid.net", "amazonses.com", "github.com",
+    "mailchimp.com", "mcsv.net", "sendgrid.net", "amazonses.com", "github.com", "payhip.com",
+    "sellfy.com", "lemonsqueezy.com", "ko-fi.com",
 }
+
+# Tiendas de productos digitales donde vende cualquier persona: el recibo sale de la tienda y el Reply-To es el
+# contacto del vendedor, muchas veces un Gmail. Con SPF/DKIM válidos, eso es normal (no se aplica a PayPal ni a
+# bancos, donde un Reply-To gratuito sí es una estafa conocida de facturas falsas).
+TIENDAS_DE_VENDEDORES = {"payhip.com", "gumroad.com", "hotmart.com", "sellfy.com", "lemonsqueezy.com", "ko-fi.com"}

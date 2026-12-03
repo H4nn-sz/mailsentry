@@ -22,7 +22,7 @@ from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES
 from ..ingesta import imap, vigilante
 from ..util import a_local, ahora, desarmar_texto, zona
 from .rutas_auth import validar_password
-from .seguridad import ROLES, cfg, direccion_publica, limitador_asistente, requiere_rol
+from .seguridad import ROLES, cfg, direccion_publica, limitador_asistente, limitador_buzones, requiere_rol
 
 bp = Blueprint("panel", __name__)
 POR_PAGINA = 50
@@ -433,7 +433,48 @@ def verificar_link():
 def asistente():
     from .. import llm
 
-    return render_template("asistente.html", ia=llm.estado(refrescar=True))
+    ia = llm.estado(refrescar=True)
+    return render_template("asistente.html", ia=ia, ia_instalacion=_estado_instalacion_ia(ia))
+
+
+def _estado_instalacion_ia(ia: dict) -> dict:
+    from .. import llm
+
+    progreso = llm.progreso_instalacion()
+    return {**progreso, "modelo": progreso.get("modelo") or llm.MODELO_RECOMENDADO,
+            "ollama": ia["disponible"] or llm.ollama_en_marcha()}
+
+
+@bp.post("/ia/instalar")
+@requiere_rol("admin")
+def instalar_ia():
+    from .. import llm
+
+    if not llm.ollama_en_marcha():
+        flash("Primero instale Ollama y ábralo; luego vuelva a pulsar «Instalar IA».", "error")
+    elif llm.instalar_modelo():
+        with db.sesion() as s:
+            registrar_evento(s, _usuario(), "ia_instalada", llm.MODELO_RECOMENDADO)
+            s.commit()
+        flash("Descargando la IA (unos 2.5 GB). Puede seguir usando MailSentry mientras tanto.", "ok")
+    return redirect(request.referrer if _destino_seguro_interno(request.referrer) else url_for("panel.asistente"))
+
+
+@bp.get("/ia/progreso")
+@requiere_rol("lector")
+def progreso_ia():
+    from .. import llm
+
+    return jsonify(llm.progreso_instalacion())
+
+
+def _destino_seguro_interno(url: str | None) -> bool:
+    from urllib.parse import urlparse
+
+    if not url:
+        return False
+    destino = urlparse(url)
+    return destino.netloc in ("", request.host) and destino.path.startswith("/")
 
 
 def _estadisticas_para_asistente(s) -> dict:
@@ -676,7 +717,7 @@ def conectar_virustotal():
     from ..config import guardar_variable_env
     from ..deteccion.inteligencia import VirusTotal
 
-    clave = request.form.get("clave", "").strip()
+    clave = re.sub(r"\s+", "", request.form.get("clave", ""))[:200]  # pegada con espacios o saltos de línea
     if not re.fullmatch(r"[0-9a-fA-F]{64}", clave):
         flash("La API key de VirusTotal tiene 64 caracteres (letras a-f y números). Cópiela completa.", "error")
         return redirect(url_for("panel.buzones"))
@@ -778,34 +819,86 @@ def probar_alertas():
     return redirect(url_for("panel.buzones"))
 
 
+def _destino_conexion():
+    if request.form.get("volver") == "bienvenida":
+        return redirect(url_for("panel.bienvenida", paso=3))
+    return redirect(url_for("panel.buzones"))
+
+
+@bp.get("/buzones/detectar")
+@requiere_rol("admin")
+def detectar_proveedor():
+    """Proveedor del correo y sus pasos, para que el formulario muestre solo lo que hace falta."""
+    from ..conexion_buzones import RE_EMAIL, detectar
+
+    correo = request.args.get("correo", "").strip().lower()[:254]
+    if not RE_EMAIL.match(correo):
+        return jsonify(error="Correo no válido."), 400
+    return jsonify(detectar(correo).a_dict())
+
+
+def _activar_buzon(buzon, detalle: str) -> None:
+    from flask import current_app
+
+    base = current_app.extensions["mailsentry"]  # configuración viva: el buzón se vigila sin reiniciar
+    base.buzones[:] = [b for b in base.buzones if b.usuario != buzon.usuario] + [buzon]
+    with db.sesion() as s:
+        registrar_evento(s, _usuario(), "buzon_conectado", detalle)
+        s.commit()
+    vigilante.iniciar_en_segundo_plano(base)
+    flash(f"¡{buzon.usuario} conectado! Se están analizando los correos de los últimos "
+          f"{cfg().historial_inicial_dias} días; en unos minutos aparecerán en el panel.", "ok")
+
+
 @bp.post("/buzones/conectar")
 @requiere_rol("admin")
 def conectar_buzon():
-    from flask import current_app
+    from ..conexion_buzones import RE_EMAIL, ErrorConexion, conectar_imap, guardar
 
-    from ..conexion_buzones import RE_EMAIL, ErrorConexion, guardar, probar, servidor_sugerido
-
-    correo = request.form.get("correo", "").strip().lower()
-    clave = request.form.get("clave", "").replace(" ", "").strip()
-    servidor = request.form.get("servidor", "").strip().lower() or servidor_sugerido(correo)
-    if not RE_EMAIL.match(correo) or not clave or not re.fullmatch(r"[a-z0-9.-]+", servidor):
-        flash("Ingrese un correo válido y su contraseña de aplicación.", "error")
-        return redirect(url_for("panel.buzones"))
+    correo = request.form.get("correo", "").strip().lower()[:254]
+    clave = request.form.get("clave", "").strip()
+    if " " in clave and len(clave.replace(" ", "")) == 16:
+        clave = clave.replace(" ", "")  # contraseña de aplicación de Google copiada con espacios
+    servidor = request.form.get("servidor", "").strip().lower()
+    if not RE_EMAIL.match(correo) or not clave or len(clave) > 256:
+        flash("Ingrese un correo válido y su contraseña.", "error")
+        return _destino_conexion()
+    if limitador_buzones.bloqueado(f"buzon:{_usuario()}"):
+        flash("Demasiados intentos seguidos. Espere unos minutos.", "error")
+        return _destino_conexion()
     try:
-        probar(correo, clave, servidor)
+        proveedor, servidor = conectar_imap(correo, clave, servidor)
     except ErrorConexion as error:
+        limitador_buzones.fallo(f"buzon:{_usuario()}")
         flash(str(error), "error")
-        return redirect(url_for("panel.buzones"))
-    buzon = guardar(correo, clave, servidor)
-    base = current_app.extensions["mailsentry"]  # configuración viva: el buzón se vigila sin reiniciar
-    base.buzones[:] = [b for b in base.buzones if b.usuario != correo] + [buzon]
-    with db.sesion() as s:
-        registrar_evento(s, _usuario(), "buzon_conectado", f"{correo} ({servidor})")
-        s.commit()
-    vigilante.iniciar_en_segundo_plano(base)
-    flash(f"¡{correo} conectado! Se están analizando los correos de los últimos 30 días; "
-          "en unos minutos aparecerán en el panel.", "ok")
-    return redirect(url_for("panel.buzones"))
+        return _destino_conexion()
+    _activar_buzon(guardar(correo, clave, servidor), f"{correo} ({proveedor.nombre}, {servidor})")
+    return _destino_conexion()
+
+
+@bp.post("/buzones/conectar-microsoft")
+@requiere_rol("admin")
+def conectar_microsoft():
+    from ..conexion_buzones import RE_EMAIL, ErrorConexion, guardar_graph, probar_graph
+
+    correo = request.form.get("correo", "").strip().lower()[:254]
+    tenant = request.form.get("tenant_id", "").strip()
+    cliente = request.form.get("client_id", "").strip()
+    secreto = request.form.get("secreto", "").strip()
+    if not RE_EMAIL.match(correo):
+        flash("Ingrese un correo válido.", "error")
+        return _destino_conexion()
+    if limitador_buzones.bloqueado(f"buzon:{_usuario()}"):
+        flash("Demasiados intentos seguidos. Espere unos minutos.", "error")
+        return _destino_conexion()
+    try:
+        probar_graph(correo, tenant, cliente, secreto)
+    except ErrorConexion as error:
+        limitador_buzones.fallo(f"buzon:{_usuario()}")
+        flash(str(error), "error")
+        return _destino_conexion()
+    _activar_buzon(guardar_graph(correo, tenant, cliente, secreto), f"{correo} (Microsoft 365)")
+    return _destino_conexion()
 
 
 @bp.post("/buzones/revisar")
@@ -837,7 +930,8 @@ def modelo():
     from ..deteccion import semantica
 
     return render_template("modelo.html", disponible=ml.SKLEARN_DISPONIBLE, info=ml.info_modelo(cfg().ruta_modelo),
-                           ia_local=llm.estado(), semantica_lista=semantica.modelo_descargado(),
+                           ia_local=(ia := llm.estado()), ia_instalacion=_estado_instalacion_ia(ia),
+                           semantica_lista=semantica.modelo_descargado(),
                            semantica_instalada=semantica.FASTEMBED_DISPONIBLE, descargando=semantica.descargando(),
                            conteo=conteo, minimo=ml.MINIMO_POR_CLASE, muestras=len(textos),
                            positivos=sum(etiquetas), peso=cfg().peso_ml, dudosos=dudosos)

@@ -7,7 +7,7 @@ import re
 from ..parser import CorreoParseado
 from ..util import normalizar
 from .contexto import Contexto
-from .datos import CORREO_GRATUITO, PALABRAS_CORPORATIVAS, PLATAFORMAS_TRANSACCIONALES, TLD_SOSPECHOSOS
+from .datos import CORREO_GRATUITO, PALABRAS_CORPORATIVAS, PLATAFORMAS_TRANSACCIONALES, TIENDAS_DE_VENDEDORES, TLD_SOSPECHOSOS
 from .dominios import (
     buscar_parecido,
     dominio_de_marca,
@@ -139,7 +139,9 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> list[Indicador]:
         if dominio_registrable(dom_resp) != dominio_registrable(dominio) and not ctx.es_propio(dom_resp):
             gratis = dom_resp in CORREO_GRATUITO
             aut = correo.autenticacion or {}
-            if (dominio_registrable(dominio) in PLATAFORMAS_TRANSACCIONALES and not gratis
+            plataforma = dominio_registrable(dominio)
+            if (plataforma in PLATAFORMAS_TRANSACCIONALES
+                    and (not gratis or plataforma in TIENDAS_DE_VENDEDORES)
                     and aut.get("dkim") == "pass" and aut.get("spf") == "pass"):
                 # Stripe, PayPal, PagoEfectivo... envían en nombre del comercio: el Reply-To distinto es lo normal
                 ind.append(Indicador("RESPONDER_A_PLATAFORMA", "Respuestas al comercio (normal en plataformas de pago)",

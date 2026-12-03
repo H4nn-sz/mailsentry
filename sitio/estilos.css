@@ -148,3 +148,16 @@ ol.pasos { list-style: none; padding: 0; margin: 0; }
 .aparecer { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .2, 1); }
 .aparecer.visible { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .contacto-ojo { animation: none; } .boton { transition: none; } }
+
+/* Asistente (demostración) y cifras */
+.chat-demo { max-width: 760px; display: grid; gap: 14px; }
+.chat-msg { border: 1px solid var(--borde); border-radius: 16px; padding: 14px 18px; max-width: 92%; }
+.chat-msg p { margin: 0; color: var(--texto-2); }
+.chat-msg b { color: var(--texto); }
+.chat-yo { justify-self: end; background: rgba(229, 103, 43, .14); border-color: rgba(229, 103, 43, .35); }
+.chat-bot { background: var(--superficie); border-left: 3px solid var(--calor); }
+.chat-fuente { display: block; font-size: 12px; color: var(--texto-3); margin-bottom: 8px; }
+.rejilla.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .rejilla.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cifra { display: block; font-size: clamp(30px, 3.4vw, 42px); font-weight: 700; letter-spacing: -.02em; color: var(--calor-brillo); line-height: 1.1; }
+.cifras p { margin: 6px 0 0; color: var(--texto-2); }

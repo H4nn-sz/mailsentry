@@ -409,4 +409,88 @@
       b.addEventListener("click", function () { preguntar(b.textContent); });
     });
   });
+
+  // Instalación de la IA local: barra de progreso mientras Ollama descarga el modelo
+  document.querySelectorAll("[data-instalar-ia]").forEach(function (caja) {
+    var barra = caja.querySelector("[data-barra]");
+    var mensaje = caja.querySelector("[data-mensaje]");
+    if (!barra) return;
+    var revisar = function () {
+      fetch(caja.dataset.progreso, { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (p) {
+          if (p.estado === "lista" || p.estado === "error") { window.location.reload(); return; }
+          var pct = p.total ? Math.round(100 * p.completado / p.total) : 0;
+          barra.style.width = pct + "%";
+          mensaje.textContent = "Descargando la IA… " + (p.total
+            ? pct + "% (" + (p.completado / 1e9).toFixed(1) + " de " + (p.total / 1e9).toFixed(1) + " GB)"
+            : (p.mensaje || ""));
+          setTimeout(revisar, 2000);
+        })
+        .catch(function () { setTimeout(revisar, 5000); });
+    };
+    revisar();
+  });
+
+  // Conectar correo: al escribir el correo se reconoce el proveedor y se muestran solo sus pasos
+  document.querySelectorAll("[data-conectar-correo]").forEach(function (caja) {
+    var correo = caja.querySelector("[data-correo]");
+    var copia = caja.querySelector("[data-correo-copia]");
+    var formGraph = caja.querySelector("[data-form-graph]");
+    var camposImap = caja.querySelector("[data-campos-imap]");
+    var nombre = caja.querySelector("[data-nombre]");
+    var pasos = caja.querySelector("[data-pasos]");
+    var etiqueta = caja.querySelector("[data-etiqueta]");
+    var ayuda = caja.querySelector("[data-ayuda]");
+    var clave = caja.querySelector("input[name=clave]");
+    var temporizador = null, ultimo = "";
+    var valido = /^[^@\s]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+    var mostrar = function (p) {
+      nombre.textContent = "Su correo es de " + p.nombre;
+      pasos.textContent = "";
+      p.pasos.forEach(function (paso) {
+        var li = document.createElement("li");
+        li.appendChild(document.createTextNode(paso.texto + (paso.enlace ? " " : "")));
+        if (paso.enlace && /^https:\/\//.test(paso.enlace)) {
+          var a = document.createElement("a");
+          a.href = paso.enlace; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "abrir ↗";
+          li.appendChild(a);
+        }
+        pasos.appendChild(li);
+      });
+      var esGraph = p.tipo === "graph";
+      formGraph.hidden = !esGraph;
+      camposImap.hidden = esGraph || p.tipo === "no_disponible";
+      clave.required = !camposImap.hidden;
+      etiqueta.textContent = "2. " + p.etiqueta_clave;
+      ayuda.textContent = p.ayuda_clave || "";
+    };
+
+    var detectar = function () {
+      var valor = correo.value.trim().toLowerCase();
+      if (copia) copia.value = valor;
+      if (!valido.test(valor) || valor === ultimo) return;
+      ultimo = valor;
+      nombre.textContent = "Reconociendo su proveedor…";
+      fetch(caja.dataset.detectar + "?correo=" + encodeURIComponent(valor), { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(mostrar)
+        .catch(function () { nombre.textContent = "No se pudo reconocer el proveedor; puede intentar conectar igual."; });
+    };
+    correo.addEventListener("input", function () {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(detectar, 600);
+    });
+    correo.addEventListener("change", detectar);
+    if (correo.value) detectar();
+
+    caja.querySelectorAll("form").forEach(function (f) {
+      f.addEventListener("submit", function () {
+        if (copia) copia.value = correo.value.trim().toLowerCase();
+        var b = f.querySelector("[data-enviar]");
+        if (b) { b.disabled = true; b.textContent = "Probando conexión… (hasta 30 segundos)"; }
+      });
+    });
+  });
 })();

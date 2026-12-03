@@ -18,10 +18,9 @@
 {% if not ia.disponible %}
 <section class="tarjeta mt">
   <h3>Activar la IA conversacional (opcional)</h3>
-  <p class="sec">El asistente ya responde con el análisis de MailSentry. Para respuestas redactadas por IA, instale
-    <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama ↗</a> en este equipo y descargue un
-    modelo: <code>ollama pull qwen2.5:3b-instruct</code> para el modo rápido y, si quiere el análisis profundo, <code>ollama pull deepseek-r1:7b</code>. Todo corre en la PC de la empresa; el
-    contenido de los correos no se envía a ningún servicio externo.</p>
+  <p class="sec">El asistente ya responde con el análisis de MailSentry. Con la IA local, además redacta respuestas
+    a medida en menos de 15 segundos.</p>
+  {% include "_instalar_ia.html" %}
 </section>
 {% endif %}
 {% endblock %}

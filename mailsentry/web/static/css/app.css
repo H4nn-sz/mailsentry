@@ -327,6 +327,12 @@ details summary::-webkit-details-marker { display: none; }
 .pasos-gmail { margin: 0; padding-left: 20px; color: var(--texto-2); display: grid; gap: 10px; font-size: 14px; }
 .pasos-gmail a { color: var(--calor-brillo); }
 .avanzado { margin-bottom: 14px; }
+.proveedor { background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 14px 16px; }
+.proveedor-nombre { margin: 0 0 10px; font-weight: 600; color: var(--texto); }
+[data-conectar-correo] [hidden] { display: none !important; }
+.instalar-ia { margin-top: 10px; }
+.barra-progreso { height: 8px; background: var(--superficie-3); border-radius: 4px; overflow: hidden; max-width: 420px; }
+.barra-progreso span { display: block; height: 100%; background: var(--calor); transition: width .4s ease; }
 .avanzado summary { cursor: pointer; font-size: 13px; }
 
 /* ---------- importación de personal ---------- */

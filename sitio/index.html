@@ -7,7 +7,7 @@
   <title>MailSentry · Protección contra phishing para empresas</title>
   <meta name="description" content="MailSentry vigila el correo de tu empresa y detecta phishing, fraude del CEO, facturas falsas y suplantación de bancos y SUNAT. Hecho para MYPEs peruanas.">
   <link rel="icon" href="recursos/icono.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="estilos.css?v=4">
+  <link rel="stylesheet" href="estilos.css?v=5">
 </head>
 <body>
 <!--
@@ -20,6 +20,7 @@
   <nav aria-label="Secciones">
     <a href="#como-funciona">Cómo funciona</a>
     <a href="#que-detecta">Qué detecta</a>
+    <a href="#asistente">Asistente IA</a>
     <a href="#planes">Planes</a>
     <a href="#preguntas">Preguntas</a>
   </nav>
@@ -39,8 +40,9 @@
       </div>
       <ul class="hero-puntos">
         <li>Explica en español por qué un correo es peligroso</li>
-        <li>Muestra desde qué país atacan a tu empresa</li>
-        <li>Reporte mensual listo para gerencia</li>
+        <li>Asistente con IA privada: responde dudas en segundos, sin enviar tus correos a internet</li>
+        <li>Se conecta en un minuto: solo escribes tu correo</li>
+        <li>Muestra desde qué país atacan a tu empresa y arma el reporte para gerencia</li>
       </ul>
     </div>
     <div class="hero-visual" aria-hidden="true">
@@ -85,9 +87,9 @@
       <h2>Tres pasos y tu empresa queda vigilada</h2>
     </div>
     <ol class="rejilla tres pasos">
-      <li class="tarjeta"><span class="num">01</span><h3>Conectamos tu correo</h3><p>Funciona con Gmail / Google Workspace, Microsoft 365 y correo de hosting (cPanel). Lee sin modificar nada.</p></li>
-      <li class="tarjeta"><span class="num">02</span><h3>Analiza cada correo</h3><p>Cinco capas de revisión: remitente, autenticación, enlaces, contenido y adjuntos, más una IA que aprende de tu empresa.</p></li>
-      <li class="tarjeta"><span class="num">03</span><h3>Te alerta y te explica</h3><p>Alertas inmediatas en Teams o Slack, un panel con todas las amenazas y un reporte ejecutivo con recomendaciones concretas.</p></li>
+      <li class="tarjeta"><span class="num">01</span><h3>Conectas tu correo en un minuto</h3><p>Escribes tu correo y MailSentry reconoce si es Gmail, Google Workspace, Microsoft 365, Yahoo, Zoho o un hosting cPanel, y te muestra solo los pasos de tu proveedor. Lee sin modificar nada.</p></li>
+      <li class="tarjeta"><span class="num">02</span><h3>Analiza cada correo</h3><p>Cinco capas de revisión: remitente, autenticación, enlaces, contenido y adjuntos, más una IA que aprende de tu empresa y la reputación de VirusTotal.</p></li>
+      <li class="tarjeta"><span class="num">03</span><h3>Te alerta y te explica</h3><p>Alertas inmediatas en Teams, Slack o n8n, un panel con todas las amenazas, un asistente que responde "¿y ahora qué hago?" y un reporte ejecutivo.</p></li>
     </ol>
   </section>
 
@@ -128,9 +130,50 @@
       <div><h3>Enlaces engañosos</h3><p>Texto que muestra un banco pero lleva a otro sitio, acortadores, páginas en hosting gratuito y listas públicas de phishing.</p></div>
       <div><h3>Adjuntos peligrosos</h3><p>Programas disfrazados de factura, macros, ZIP con contraseña y páginas falsas de inicio de sesión.</p></div>
       <div><h3>Origen de los ataques</h3><p>El país del servidor que envió cada amenaza, en un globo interactivo.</p></div>
-      <div><h3>Inteligencia artificial</h3><p>Aprende de los correos que tu equipo confirma, para adaptarse a los ataques que recibe tu empresa.</p></div>
+      <div><h3>Inteligencia artificial</h3><p>Entiende el significado del correo (no solo palabras clave) y aprende de los correos que tu equipo confirma.</p></div>
       <div><h3>Reporte para gerencia</h3><p>Cuántos ataques llegaron, a quién y qué hacer: verificación de pagos, MFA, capacitación.</p></div>
+      <div><h3>VirusTotal integrado</h3><p>Consulta en más de 70 antivirus los dominios, enlaces y adjuntos dudosos. Envía solo el dominio y la huella del archivo, nunca el correo.</p></div>
+      <div><h3>Pagos y billeteras peruanas</h3><p>Distingue los correos reales de Yape, Plin, BCP o Mercado Pago de sus imitaciones, para no alarmar por cada boletín.</p></div>
+      <div><h3>Seguro por diseño</h3><p>Bloqueo de intentos de acceso, roles con auditoría y las contraseñas guardadas solo en tu equipo. Probado como lo haría un pentester.</p></div>
     </div>
+  </section>
+
+  <section class="seccion" id="asistente">
+    <div class="seccion-cabeza">
+      <div class="etiqueta">Asistente de seguridad</div>
+      <h2>Tu equipo pregunta, MailSentry responde</h2>
+      <p>"¿Puedo abrir este enlace?", "ya puse mi clave, ¿qué hago?". El asistente responde al instante con el análisis
+        del correo y, con la IA local, redacta una respuesta a medida en menos de 15 segundos. La IA corre en la PC de
+        la empresa: el contenido de los correos no sale a internet.</p>
+    </div>
+    <div class="chat-demo">
+      <div class="chat-msg chat-yo">Ya hice clic en el enlace del BCP y puse mi clave, ¿qué hago?</div>
+      <div class="chat-msg chat-bot">
+        <span class="chat-fuente">Análisis profundo · IA local · 9 segundos</span>
+        <p><b>Técnica:</b> suplantación del BCP con un dominio falso (bcp-seguridad.top).<br>
+          <b>Riesgo:</b> pérdida de acceso a tu cuenta y robo de datos.<br>
+          <b>Qué hacer:</b><br>1. Cambia tu clave ya, entrando a viabcp.com escrito a mano.<br>
+          2. Avisa de inmediato al área de sistemas.<br>3. Si diste datos de tu tarjeta, llama al número que está detrás de ella.</p>
+      </div>
+      <p class="nota-pie">Ejemplo basado en una respuesta real del asistente. Si un correo malicioso intenta convencer a la IA de que "es seguro", MailSentry lo descarta.</p>
+    </div>
+  </section>
+
+  <section class="seccion" id="numeros">
+    <div class="seccion-cabeza">
+      <div class="etiqueta">Resultados medibles</div>
+      <h2>Probado antes de llegar a tu empresa</h2>
+      <p>Cada versión se mide contra una empresa simulada con ataques reales de la región y contra correo real.</p>
+    </div>
+    <div class="rejilla cuatro cifras">
+      <div class="tarjeta"><span class="cifra">130/130</span><p>ataques simulados detectados</p></div>
+      <div class="tarjeta"><span class="cifra">0</span><p>falsos positivos en la simulación</p></div>
+      <div class="tarjeta"><span class="cifra">&lt; 15 s</span><p>por respuesta del asistente con IA local</p></div>
+      <div class="tarjeta"><span class="cifra">110+</span><p>pruebas automáticas en cada cambio</p></div>
+    </div>
+    <p class="nota-pie" style="margin-top:16px">Construido en Python (Flask, SQLAlchemy), con IA semántica ONNX, un modelo de
+      lenguaje local (Qwen3 vía Ollama) y la API de VirusTotal. Código abierto en
+      <a href="https://github.com/H4nn-sz/mailsentry">GitHub</a>.</p>
   </section>
 
   <section class="seccion" id="planes">
@@ -170,8 +213,9 @@
     <div class="seccion-cabeza"><div class="etiqueta">Preguntas frecuentes</div><h2>Lo que suelen preguntarnos</h2></div>
     <div class="faq">
       <details><summary>¿Detecta el 100% del phishing?</summary><p>Ninguna herramienta lo hace, y desconfía de quien lo prometa. MailSentry detecta los ataques más comunes contra MYPEs y explica cada caso. El caso más difícil es un proveedor real cuya cuenta fue hackeada; por eso también recomendamos verificar por teléfono todo pago o cambio de cuenta.</p></details>
-      <details><summary>¿Leen mis correos?</summary><p>El análisis es automático. Los correos se guardan solo para mostrar el panel y servir de evidencia, y puedes elegir que MailSentry funcione en tus propios servidores para que nada salga de tu empresa.</p></details>
-      <details><summary>¿Con qué correo funciona?</summary><p>Gmail y Google Workspace, Microsoft 365 / Outlook empresarial y el correo de hosting con cPanel u otros servidores IMAP.</p></details>
+      <details><summary>¿Leen mis correos?</summary><p>El análisis es automático y MailSentry funciona en una PC de tu empresa: los correos se guardan ahí solo para mostrar el panel y servir de evidencia. La contraseña del correo también queda solo en esa PC.</p></details>
+      <details><summary>¿La IA manda mis correos a internet?</summary><p>No. La IA del asistente corre en la misma PC (con Ollama), así que el contenido de los correos nunca se envía a ChatGPT ni a otro servicio. Lo único que sale, si activas VirusTotal, es el dominio de un enlace y la huella de un adjunto dudoso.</p></details>
+      <details><summary>¿Con qué correo funciona?</summary><p>Gmail y Google Workspace, Microsoft 365 / Outlook empresarial, Yahoo, iCloud, Zoho y el correo de hosting con cPanel u otros servidores IMAP. Los Outlook.com y Hotmail personales no, porque Microsoft ya no permite que otros programas los lean; para esos casos puedes analizar correos sueltos desde el panel.</p></details>
       <details><summary>¿Mis empleados tienen que hacer algo?</summary><p>No. Siguen usando su correo normal. Opcionalmente pueden reenviar correos dudosos a un buzón de reportes para que se analicen.</p></details>
       <details><summary>¿Bloquea o borra correos?</summary><p>Por defecto solo analiza y alerta. Si lo deseas, puede mover el phishing a una carpeta de cuarentena; nunca borra nada.</p></details>
     </div>

@@ -13,33 +13,7 @@
 </div>
 
 {% if tiene_rol('admin') %}
-<section class="tarjeta conectar">
-  <header><div><div class="etiqueta-hud">Conectar correo</div><h2>Conecte su Gmail u otro correo</h2>
-    <p>Solo lectura: MailSentry no marca correos como leídos, no los mueve ni los borra.</p></div></header>
-  <div class="grid g-2">
-    <form method="post" action="{{ url_for('panel.conectar_buzon') }}" autocomplete="off">
-      {{ csrf_input() }}
-      <div class="campo"><label for="b-correo">Correo a vigilar</label>
-        <input id="b-correo" type="email" name="correo" required placeholder="usted@gmail.com"></div>
-      <div class="campo"><label for="b-clave">Contraseña de aplicación</label>
-        <input id="b-clave" type="password" name="clave" required placeholder="16 letras" autocomplete="new-password"></div>
-      <details class="avanzado"><summary class="muted">Opciones avanzadas (correo de hosting)</summary>
-        <div class="campo" style="margin-top:10px"><label for="b-servidor">Servidor IMAP</label>
-          <input id="b-servidor" type="text" name="servidor" placeholder="Se detecta solo · ej. mail.miempresa.com.pe"></div>
-      </details>
-      <button class="btn btn-primario" type="submit">Probar y conectar</button>
-    </form>
-    <ol class="pasos-gmail">
-      <li><b>Active la verificación en dos pasos</b> de su cuenta de Google:
-        <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener">abrir ↗</a></li>
-      <li><b>Cree una contraseña de aplicación</b> con el nombre «MailSentry»:
-        <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">abrir ↗</a></li>
-      <li>Google le mostrará <b>16 letras</b>. Cópielas y péguelas aquí al lado.</li>
-      <li>Pulse <b>Probar y conectar</b>. En unos minutos verá sus correos analizados en el panel.</li>
-    </ol>
-  </div>
-  <p class="muted" style="margin:12px 0 0;font-size:12.5px">La contraseña se guarda solo en esta PC (archivo <code>.env</code>) y puede revocarla cuando quiera en la misma página de Google. Para correos de hosting (cPanel) use la contraseña normal del buzón y el servidor <code>mail.sudominio.com</code>.</p>
-</section>
+{% include "_conectar_correo.html" %}
 {% endif %}
 
 <section class="tarjeta mt">
@@ -106,17 +80,25 @@
   <form method="post" action="{{ url_for('panel.quitar_virustotal') }}">{{ csrf_input() }}
     <button class="btn" type="submit">Desconectar</button></form>
   {% else %}
-  <form method="post" action="{{ url_for('panel.conectar_virustotal') }}" autocomplete="off">
-    {{ csrf_input() }}
-    <div class="campo"><label for="vt-clave">API key de VirusTotal</label>
-      <input id="vt-clave" type="password" name="clave" required autocomplete="new-password" placeholder="64 caracteres"></div>
-    <button class="btn btn-primario" type="submit">Probar y conectar</button>
-  </form>
-  <p class="muted" style="margin:12px 0 0;font-size:12.5px">Cree una cuenta gratuita en
-    <a href="https://www.virustotal.com/gui/join-us" target="_blank" rel="noopener">virustotal.com ↗</a> y copie su
-    <b>API Key</b> desde el menú de su perfil. Cuenta gratuita: 4 consultas por minuto y 500 al día; si se agotan,
-    MailSentry sigue analizando con sus otras capas. Por privacidad se envía solo el dominio, el enlace sin sus
-    parámetros y la huella (hash) de los adjuntos, nunca el contenido del correo.</p>
+  <div class="grid g-2">
+    <form method="post" action="{{ url_for('panel.conectar_virustotal') }}" autocomplete="off">
+      {{ csrf_input() }}
+      <div class="campo"><label for="vt-clave">API key de VirusTotal</label>
+        <input id="vt-clave" type="password" name="clave" required maxlength="200" autocomplete="new-password"
+               placeholder="Pegue aquí su API key (64 caracteres)"></div>
+      <button class="btn btn-primario" type="submit">Probar y conectar</button>
+    </form>
+    <ol class="pasos-gmail">
+      <li>Cree una cuenta gratuita (o entre con Google):
+        <a href="https://www.virustotal.com/gui/join-us" target="_blank" rel="noopener noreferrer">abrir ↗</a></li>
+      <li>Abra la página de su API key y pulse el botón de copiar:
+        <a href="https://www.virustotal.com/gui/my-apikey" target="_blank" rel="noopener noreferrer">abrir ↗</a></li>
+      <li>Péguela aquí al lado y pulse <b>Probar y conectar</b>.</li>
+    </ol>
+  </div>
+  <p class="muted" style="margin:12px 0 0;font-size:12.5px">Cuenta gratuita: 4 consultas por minuto y 500 al día;
+    si se agotan, MailSentry sigue analizando con sus otras capas. Por privacidad se envía solo el dominio, el
+    enlace sin sus parámetros y la huella (hash) de los adjuntos, nunca el contenido del correo.</p>
   {% endif %}
 </section>
 {% endif %}
@@ -141,19 +123,4 @@
 </section>
 {% endif %}
 
-<div class="grid mt">
-  <section class="tarjeta">
-    <h3>Microsoft 365 / Outlook empresarial (Graph)</h3>
-    <p class="sec">Microsoft ya no permite IMAP con contraseña. Registre una aplicación en
-      <i>Entra ID → Registros de aplicaciones</i>, otorgue el permiso de aplicación <b>Mail.Read</b>
-      (o <b>Mail.ReadWrite</b> para cuarentena) con consentimiento de administrador, cree un secreto y configure:</p>
-<pre class="cuerpo mono">[[buzones]]
-nombre = "Finanzas"
-conexion = "graph"
-usuario = "finanzas@suempresa.com"
-tenant_id = "..."
-client_id = "..."
-secret_env = "MAILSENTRY_GRAPH_SECRET"</pre>
-  </section>
-</div>
 {% endblock %}

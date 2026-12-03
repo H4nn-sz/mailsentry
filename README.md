@@ -35,14 +35,22 @@ sextorsión...). El usuario y la contraseña se muestran en consola y quedan en
 
 ## Conectar los buzones de la empresa
 
-Edite `config.toml` (se crea solo al primer arranque) y ponga las contraseñas en `.env`
-(copie `.env.example`). Nunca escriba contraseñas en `config.toml`.
+En **Buzones** (o en el paso 3 del asistente de bienvenida) escriba el correo: MailSentry reconoce el
+proveedor por el dominio y, si es un dominio propio, por sus registros MX; muestra solo los pasos de ese
+proveedor, con enlaces directos, y busca solo el servidor IMAP. No hay que editar archivos: la
+contraseña queda en `.env` (solo en esta PC) y el buzón en `config.toml`.
 
-| Correo de la empresa | Conexión | Qué necesita |
+| Correo de la empresa | Se reconoce por | Qué necesita |
 |---|---|---|
-| Gmail / Google Workspace | `imap` | Contraseña de aplicación (requiere verificación en 2 pasos) |
-| Hosting con cPanel, Zoho, Yahoo | `imap` | Servidor `mail.sudominio.com` y contraseña del buzón |
-| Microsoft 365 / Exchange Online | `graph` | App registrada en Entra ID con permiso de aplicación `Mail.Read` |
+| Gmail / Google Workspace | `gmail.com` o MX de Google | Contraseña de aplicación (requiere verificación en 2 pasos) |
+| Yahoo, iCloud, Zoho | dominio o MX | Contraseña de aplicación |
+| Hosting con cPanel | cualquier otro dominio | Contraseña del buzón; el servidor (`mail.` o `imap.` del dominio) se busca solo |
+| Microsoft 365 / Exchange Online | MX de Microsoft | App registrada en Entra ID con permiso de aplicación `Mail.Read` (formulario en el panel) |
+| Outlook.com / Hotmail personal | dominio | No disponible: Microsoft ya no permite leerlos con contraseña |
+
+La contraseña solo se envía por TLS verificado y a servidores del proveedor o del propio dominio
+(nunca a un filtro antispam de terceros que aparezca en el MX), y si el servidor responde que es
+incorrecta no se prueba en otro. También funciona desde la terminal: `python main.py agregar-buzon`.
 
 MailSentry lee los correos **sin marcarlos como leídos** y no modifica nada, salvo que configure
 una carpeta `cuarentena` (entonces mueve ahí el phishing).
@@ -107,13 +115,14 @@ marcó así?», «¿puedo abrir el enlace?», «ya hice clic, ¿qué hago?», «
 
 - Responde al instante con el análisis de MailSentry, aunque no haya IA instalada.
 - Si [Ollama](https://ollama.com/download) está en marcha en el mismo equipo, además una IA local
-  redacta la respuesta y genera un resumen de cada correo dudoso. Hay dos modos:
-  - **Rápido** (Qwen3 Instruct): responde directo, unos 8 s en CPU. `ollama pull qwen3:4b-instruct`.
-  - **Profundo** (razonamiento): piensa antes de responder; en un equipo sin tarjeta gráfica tarda
-    uno o dos minutos y atiende una consulta a la vez. `ollama pull qwen3:4b` (o `deepseek-r1:7b`).
-    Las versiones «uncensored»/«abliterated» nunca se eligen solas: ignoran las reglas de seguridad.
-  Para forzar un modelo: `MAILSENTRY_LLM_MODEL` (rápido) y `MAILSENTRY_LLM_PROFUNDO` (profundo). Los
-  modelos *uncensored* nunca se eligen solos porque no respetan las reglas de seguridad.
+  redacta la respuesta y genera un resumen de cada correo dudoso. Con Ollama instalado, el botón
+  **Instalar IA** (en *Asistente IA* o *Modelo de IA*) descarga el modelo recomendado
+  (`qwen3:4b-instruct`, unos 2.5 GB) y muestra el avance. Hay dos modos, ambos con un límite de 15 s
+  (`MAILSENTRY_IA_LIMITE`); si la IA no termina a tiempo se corta en la última frase completa:
+  - **Rápido**: 2 a 4 frases directas, unos 8 s en una PC sin tarjeta gráfica.
+  - **Profundo**: técnica del ataque, riesgo y 3 pasos concretos, unos 10 s.
+  Con tarjeta gráfica se puede usar un modelo que razona (`MAILSENTRY_LLM_PROFUNDO=deepseek-r1:7b`).
+  Las versiones «uncensored»/«abliterated» nunca se eligen solas porque ignoran las reglas de seguridad.
 - Todo corre en el equipo de la empresa: el contenido de los correos no se envía a ningún servicio externo.
 - El correo se le entrega a la IA como datos no confiables, y si un correo malicioso la convence de
   decir «es seguro», esa respuesta se descarta y se muestra la del análisis.
@@ -124,7 +133,8 @@ sola al iniciar MailSentry, desde **Modelo de IA**, o con `python main.py descar
 ## VirusTotal (opcional, gratis)
 
 En **Buzones → VirusTotal** pegue la API key de su cuenta gratuita de
-[virustotal.com](https://www.virustotal.com/gui/join-us): MailSentry la prueba y la guarda solo en
+[virustotal.com](https://www.virustotal.com/gui/join-us) (la copia desde
+[su página de API key](https://www.virustotal.com/gui/my-apikey)): MailSentry la prueba y la guarda solo en
 `.env`. Se consulta únicamente para correos ya dudosos, respetando la cuota gratuita (4 consultas
 por minuto, 500 al día; si se agota, el análisis sigue con las demás capas). Por privacidad se envía
 solo el dominio, el enlace sin sus parámetros y la huella (hash) de los adjuntos.

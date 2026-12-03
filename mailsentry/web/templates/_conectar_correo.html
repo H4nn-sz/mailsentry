@@ -1,0 +1,52 @@
+{# Conectar un correo en un solo lugar. Variables: volver (opcional, "bienvenida") #}
+{% from "_macros.html" import csrf_input with context %}
+<section class="tarjeta conectar" data-conectar-correo data-detectar="{{ url_for('panel.detectar_proveedor') }}">
+  <header><div><div class="etiqueta-hud">Conectar correo</div><h2>Conecte su correo en un minuto</h2>
+    <p>Escriba su correo: MailSentry reconoce su proveedor y le muestra exactamente qué hacer. Solo lectura:
+      no marca correos como leídos, no los mueve ni los borra.</p></div></header>
+  <div class="grid g-2">
+    <div>
+      <form method="post" action="{{ url_for('panel.conectar_buzon') }}" autocomplete="off" data-form-imap>
+        {{ csrf_input() }}
+        {% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
+        <div class="campo"><label for="cc-correo">1. Su correo</label>
+          <input id="cc-correo" type="email" name="correo" required maxlength="254" placeholder="gerencia@suempresa.com.pe"
+                 data-correo autocomplete="email"></div>
+        <div data-campos-imap>
+          <div class="campo"><label for="cc-clave" data-etiqueta>2. Contraseña de aplicación</label>
+            <input id="cc-clave" type="password" name="clave" required maxlength="256" autocomplete="new-password"
+                   placeholder="Pegue aquí la contraseña">
+            <small class="muted" data-ayuda></small></div>
+          <details class="avanzado"><summary class="muted">Opciones avanzadas (servidor de su hosting)</summary>
+            <div class="campo" style="margin-top:10px"><label for="cc-servidor">Servidor IMAP</label>
+              <input id="cc-servidor" type="text" name="servidor" maxlength="253"
+                     placeholder="Se detecta solo · ej. mail.miempresa.com.pe"></div>
+          </details>
+          <button class="btn btn-primario" type="submit" data-enviar>Probar y conectar</button>
+        </div>
+      </form>
+      <form method="post" action="{{ url_for('panel.conectar_microsoft') }}" autocomplete="off" data-form-graph hidden>
+        {{ csrf_input() }}
+        {% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
+        <input type="hidden" name="correo" data-correo-copia>
+        <div class="campo"><label for="cc-tenant">Id. de directorio (inquilino)</label>
+          <input id="cc-tenant" type="text" name="tenant_id" required maxlength="36" placeholder="00000000-0000-0000-0000-000000000000"></div>
+        <div class="campo"><label for="cc-cliente">Id. de aplicación (cliente)</label>
+          <input id="cc-cliente" type="text" name="client_id" required maxlength="36" placeholder="00000000-0000-0000-0000-000000000000"></div>
+        <div class="campo"><label for="cc-secreto">Valor del secreto</label>
+          <input id="cc-secreto" type="password" name="secreto" required maxlength="200" autocomplete="new-password"></div>
+        <button class="btn btn-primario" type="submit" data-enviar>Probar y conectar</button>
+      </form>
+    </div>
+    <div class="proveedor" aria-live="polite">
+      <p class="proveedor-nombre" data-nombre>Escriba su correo para ver los pasos de su proveedor.</p>
+      <ol class="pasos-gmail" data-pasos>
+        <li>Gmail, Google Workspace, Yahoo, iCloud y Zoho: una contraseña de aplicación.</li>
+        <li>Correo de hosting (cPanel, Webmail): la misma contraseña del correo.</li>
+        <li>Microsoft 365: tres datos de su cuenta de administrador.</li>
+      </ol>
+    </div>
+  </div>
+  <p class="muted" style="margin:12px 0 0;font-size:12.5px">La contraseña se guarda solo en esta PC (archivo
+    <code>.env</code>) y puede revocarla cuando quiera desde su cuenta de correo.</p>
+</section>

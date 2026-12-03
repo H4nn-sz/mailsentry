@@ -57,20 +57,18 @@
   </form>
 
   {% else %}
-  <form class="tarjeta" method="post" action="{{ url_for('panel.bienvenida', paso=3) }}">
+  {% if buzones %}
+  <div class="tarjeta">
+    <p style="margin:0"><b>{{ buzones | length }} correo(s) conectado(s):</b> {{ buzones | map(attribute='usuario') | join(', ') }}.
+      MailSentry los revisa solo cada pocos minutos. Puede conectar otro abajo o ir al panel.</p>
+  </div>
+  {% endif %}
+  <div class="mt">{% with volver = "bienvenida" %}{% include "_conectar_correo.html" %}{% endwith %}</div>
+  <form class="mt" method="post" action="{{ url_for('panel.bienvenida', paso=3) }}">
     {{ csrf_input() }}
-    {% if buzones %}
-      <p><b>{{ buzones | length }} buzón(es) configurado(s).</b> MailSentry los revisará automáticamente. Puede ver su estado en <b>Buzones</b>.</p>
-    {% else %}
-      <p class="sec">Hay dos formas de empezar:</p>
-      <div class="grid g-2" style="margin-bottom:14px">
-        <div class="tarjeta plana"><h3>Ya mismo</h3><p class="sec">Analice correos sospechosos subiéndolos o pegando su código fuente en <b>Analizar</b>.</p></div>
-        <div class="tarjeta plana"><h3>Protección automática</h3><p class="sec">Conecte los buzones (Gmail, hosting cPanel o Microsoft 365). Su proveedor de MailSentry los configura de forma segura, sin compartir contraseñas por chat ni correo.</p></div>
-      </div>
-    {% endif %}
     <div class="acciones">
       <a class="btn" href="{{ url_for('panel.bienvenida', paso=2) }}">Atrás</a>
-      <button class="btn btn-primario" type="submit">Ir al panel</button>
+      <button class="btn {{ 'btn-primario' if buzones }}" type="submit">{{ 'Ir al panel' if buzones else 'Conectar después e ir al panel' }}</button>
     </div>
   </form>
   {% endif %}

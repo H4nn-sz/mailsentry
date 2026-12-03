@@ -33,6 +33,8 @@ def main() -> None:
         "--collect-binaries", "pyzbar",
         # Números telefónicos: los metadatos de cada país van como archivos de datos
         "--collect-data", "phonenumbers",
+        # Reconocer el proveedor de correo de un dominio propio (registros MX)
+        "--collect-submodules", "dns",
         # IA semántica (fastembed + ONNX Runtime + tokenizers). El modelo (220 MB) no va en el instalador:
         # se descarga la primera vez a %LOCALAPPDATA%\MailSentry\data\modelos_ia
         "--collect-all", "fastembed",
