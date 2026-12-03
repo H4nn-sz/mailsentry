@@ -83,6 +83,10 @@ class Correo(Base):
     revisado_en: Mapped[datetime | None] = mapped_column(DateTime)
     notas: Mapped[str] = mapped_column(Text, default="")
 
+    # Inteligencia semántica (Capa 2: vector de campaña; Capa 3: análisis precomputado)
+    vector_embedding: Mapped[bytes | None] = mapped_column(LargeBinary)
+    resumen_ia: Mapped[dict | None] = mapped_column(JSON)
+
     original: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)  # .eml comprimido con zlib
 
     @property
@@ -240,7 +244,7 @@ def _migrar(motor) -> None:
             with motor.begin() as conexion:
                 conexion.execute(text(f"ALTER TABLE {tabla.name} ADD COLUMN {columna.name} {tipo}"))
             for indice in tabla.indexes:
-                if columna in indice.columns:
+                if columna.name in indice.columns:
                     indice.create(motor, checkfirst=True)
 
 

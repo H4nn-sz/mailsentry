@@ -1,0 +1,29 @@
+{# Chat del asistente. Variables: correo_id (opcional), ia (estado de la IA local, opcional) #}
+<div class="asistente" data-asistente data-url="{{ url_for('panel.asistente_preguntar') }}"
+     data-csrf="{{ csrf() }}" {% if correo_id %}data-correo="{{ correo_id }}"{% endif %}>
+  <div class="asis-mensajes" aria-live="polite" data-mensajes>
+    <div class="asis-msg asis-bot"><p>{% if correo_id %}Pregúnteme sobre este correo: por qué se marcó así, si puede abrir
+      sus enlaces o qué hacer si ya hizo clic.{% else %}Hola, soy el asistente de seguridad. Pregúnteme sobre correos
+      sospechosos, enlaces, adjuntos o qué hacer si ya hizo clic.{% endif %}</p></div>
+  </div>
+  <div class="asis-sugerencias" data-sugerencias>
+    {% if correo_id %}
+      <button type="button" class="chip" data-sugerencia>¿Por qué tiene este resultado?</button>
+      <button type="button" class="chip" data-sugerencia>¿Puedo abrir el enlace?</button>
+      <button type="button" class="chip" data-sugerencia>Ya hice clic, ¿qué hago?</button>
+    {% else %}
+      <button type="button" class="chip" data-sugerencia>¿Cómo reconozco un correo falso del banco?</button>
+      <button type="button" class="chip" data-sugerencia>Escribí mi clave en un enlace, ¿qué hago?</button>
+      <button type="button" class="chip" data-sugerencia>¿Qué ataques recibimos este mes?</button>
+    {% endif %}
+  </div>
+  <form class="asis-form" data-form autocomplete="off">
+    <label class="oculto-accesible" for="asis-{{ correo_id or 'general' }}">Su pregunta</label>
+    <input id="asis-{{ correo_id or 'general' }}" type="text" name="pregunta" maxlength="600" required
+           placeholder="Escriba su pregunta…">
+    <button class="btn btn-primario" type="submit">Preguntar</button>
+  </form>
+  <p class="muted asis-nota">Respuesta inmediata con el análisis de MailSentry{% if ia and ia.disponible %}; luego la IA
+    local ({{ ia.modelo }}) la redacta con más detalle en este equipo (puede tardar unos segundos){% endif %}. Nada sale a
+    internet.</p>
+</div>

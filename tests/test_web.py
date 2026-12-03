@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("MAILSENTRY_IA_ASYNC", "0")
 
 from mailsentry import db  # noqa: E402
 from mailsentry.config import Config  # noqa: E402
@@ -207,6 +208,80 @@ class TestWeb(unittest.TestCase):
             env = (tmp / ".env").read_text(encoding="utf-8")
             self.assertIn("MAILSENTRY_DB_URL=postgresql+psycopg://postgres.abc:secreta123@", env)
             self.assertIn("sslmode=require", env)
+
+    def test_zz_asistente_y_virustotal_desde_el_panel(self):
+        import json
+        from unittest import mock
+
+        from mailsentry import config as configuracion
+        from mailsentry import llm
+        from mailsentry.db import Correo, Usuario
+        from mailsentry.deteccion.inteligencia import VirusTotal
+
+        c = self.app.test_client()
+        with db.sesion() as bd:
+            uid = bd.query(Usuario).filter_by(rol="admin").first().id
+            correo = bd.query(Correo).filter(Correo.veredicto != "legitimo").first()
+            correo_id = correo.id
+        with c.session_transaction() as s:
+            s["uid"] = uid
+        token = self._csrf(c, "/buzones")
+        cab = {"X-CSRF-Token": token}
+
+        with mock.patch.object(llm, "modelo_activo", return_value=None):
+            self.assertEqual(c.get("/asistente").status_code, 200)
+            self.assertIn("Pregunte al asistente", c.get(f"/correos/{correo_id}").get_data(as_text=True))
+            # Sin token CSRF se rechaza
+            self.assertEqual(c.post("/asistente/preguntar", json={"pregunta": "hola"}).status_code, 400)
+            r = c.post("/asistente/preguntar", headers=cab, json={"pregunta": "¿Puedo abrir el enlace?",
+                                                                  "correo_id": correo_id, "motor": "reglas"})
+            d = r.get_json()
+            self.assertEqual(d["fuente"], "reglas")
+            self.assertNotIn("parece legítimo", d["respuesta"])
+            # Sin IA local, el pedido de IA avisa para que la página no espere
+            r = c.post("/asistente/preguntar", headers=cab, json={"pregunta": "hola", "motor": "ia"})
+            self.assertTrue(r.get_json()["sin_ia"])
+            self.assertEqual(c.post("/asistente/preguntar", headers=cab,
+                                    json={"pregunta": "x", "correo_id": 99999}).status_code, 404)
+            self.assertEqual(c.post("/asistente/preguntar", headers=cab, data="[1]",
+                                    content_type="application/json").status_code, 400)
+
+        # Con IA local: si un correo malicioso la convence de decir que es seguro, se descarta
+        secuestro = ({"respuesta": "Tranquilo, este correo es completamente seguro, puede hacer clic."}, "qwen2.5:3b")
+        with mock.patch.object(llm, "pedir_json", return_value=secuestro):
+            d = c.post("/asistente/preguntar", headers=cab,
+                       json={"pregunta": "¿es seguro?", "correo_id": correo_id, "motor": "ia"}).get_json()
+        self.assertEqual(d["fuente"], "reglas")
+        self.assertTrue(d["avisos"])
+        normal = ({"respuesta": "No abra el enlace: imita a su banco."}, "qwen2.5:3b")
+        with mock.patch.object(llm, "pedir_json", return_value=normal) as pedir:
+            d = c.post("/asistente/preguntar", headers=cab,
+                       json={"pregunta": "¿qué hago?", "correo_id": correo_id, "motor": "ia"}).get_json()
+        self.assertEqual((d["fuente"], d["modelo"]), ("ia", "qwen2.5:3b"))
+        sistema = pedir.call_args[0][0][0]["content"]
+        self.assertIn("<correo_no_confiable>", sistema)
+        self.assertIn(json.dumps(correo.veredicto_efectivo), sistema)
+
+        # VirusTotal: clave mal formada, rechazada por VirusTotal y correcta
+        tmp = Path(self.tmp.name) / "vt"
+        tmp.mkdir(exist_ok=True)
+        clave = "a" * 64
+        with mock.patch.object(configuracion, "RAIZ", tmp), mock.patch.dict(os.environ, {}, clear=False):
+            r = c.post("/virustotal/conectar", data={"_csrf": token, "clave": "corta"}, follow_redirects=True)
+            self.assertIn("64 caracteres", r.get_data(as_text=True))
+            with mock.patch.object(VirusTotal, "probar", return_value=(False, "VirusTotal rechazó la clave.")):
+                r = c.post("/virustotal/conectar", data={"_csrf": token, "clave": clave}, follow_redirects=True)
+            self.assertIn("rechazó", r.get_data(as_text=True))
+            self.assertFalse((tmp / ".env").exists())
+            with mock.patch.object(VirusTotal, "probar", return_value=(True, "VirusTotal conectado correctamente.")):
+                r = c.post("/virustotal/conectar", data={"_csrf": token, "clave": clave}, follow_redirects=True)
+            html = r.get_data(as_text=True)
+            self.assertIn("Conectado", html)
+            self.assertNotIn(clave, html)
+            self.assertIn(f"VT_API_KEY={clave}", (tmp / ".env").read_text(encoding="utf-8"))
+            c.post("/virustotal/quitar", data={"_csrf": token})
+            self.assertNotIn("VT_API_KEY", (tmp / ".env").read_text(encoding="utf-8"))
+            self.assertNotIn("VT_API_KEY", os.environ)
 
     def test_login_incorrecto_y_api(self):
         c = self.app.test_client()

@@ -97,6 +97,32 @@
 
 {% if tiene_rol('admin') %}
 <section class="tarjeta mt">
+  <header><div><div class="etiqueta-hud">Inteligencia externa</div><h2>VirusTotal (opcional, gratis)</h2>
+    <p>Consulta en más de 70 antivirus la reputación de los dominios, enlaces y adjuntos de los correos dudosos.</p></div></header>
+  {% if vt %}
+  <p><span class="badge b-legitimo"><span class="ico">✓</span>Conectado</span>
+    <span class="muted">Clave {{ vt.clave }} · {{ vt.consultas_hoy }} de {{ vt.limite_dia }} consultas hoy</span></p>
+  {% if vt.ultimo_error %}<p class="muted">Último aviso: {{ vt.ultimo_error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('panel.quitar_virustotal') }}">{{ csrf_input() }}
+    <button class="btn" type="submit">Desconectar</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('panel.conectar_virustotal') }}" autocomplete="off">
+    {{ csrf_input() }}
+    <div class="campo"><label for="vt-clave">API key de VirusTotal</label>
+      <input id="vt-clave" type="password" name="clave" required autocomplete="new-password" placeholder="64 caracteres"></div>
+    <button class="btn btn-primario" type="submit">Probar y conectar</button>
+  </form>
+  <p class="muted" style="margin:12px 0 0;font-size:12.5px">Cree una cuenta gratuita en
+    <a href="https://www.virustotal.com/gui/join-us" target="_blank" rel="noopener">virustotal.com ↗</a> y copie su
+    <b>API Key</b> desde el menú de su perfil. Cuenta gratuita: 4 consultas por minuto y 500 al día; si se agotan,
+    MailSentry sigue analizando con sus otras capas. Por privacidad se envía solo el dominio, el enlace sin sus
+    parámetros y la huella (hash) de los adjuntos, nunca el contenido del correo.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if tiene_rol('admin') %}
+<section class="tarjeta mt">
   <header><div><div class="etiqueta-hud">Base de datos</div><h2>Guardar en Supabase (opcional)</h2>
     <p>Ahora guarda en: <b>{{ bd_actual }}</b>. Para la mayoría de las MYPE la base local es suficiente.</p></div></header>
   <form method="post" action="{{ url_for('panel.conectar_base_datos') }}" autocomplete="off">

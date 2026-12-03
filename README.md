@@ -93,12 +93,36 @@ También sirve con Teams, Slack, Discord y Google Chat.
 | Enlaces | Texto que muestra un dominio y lleva a otro; IPs; acortadores; hosting gratuito (`web.app`, `netlify.app`...); marca dentro de un dominio ajeno; listas públicas de phishing; desenvuelve Safe Links |
 | Contenido | Urgencia, pedido de credenciales, cambio de cuenta bancaria, premios, extorsión, intimidación tributaria/judicial, códigos QR (quishing), formularios y scripts incrustados, falsas respuestas (`RE:` sin conversación) |
 | Adjuntos | Ejecutables, doble extensión (`factura.pdf.exe`), macros, `.iso`, HTML/SVG de captura, PDF con JavaScript, ZIP cifrado con la clave en el mismo correo, programas disfrazados (cabecera MZ) |
-| IA | Clasificador de texto entrenado con los correos que confirman sus analistas |
-| Inteligencia (opcional) | VirusTotal y feeds de phishing (`python main.py actualizar-feeds`) |
+| IA | Clasificador de texto (palabras + significado) con un modelo base listo desde el día 1, que se adapta con los correos que confirman sus analistas; reconoce variantes de ataques ya confirmados |
+| Inteligencia (opcional) | VirusTotal (dominios, enlaces y adjuntos) y feeds de phishing (`python main.py actualizar-feeds`) |
 
 Cada correo recibe un puntaje 0–100, un veredicto (legítimo / sospechoso / phishing), un nivel de
 riesgo, una categoría y la **explicación de cada señal**. Una señal crítica nunca puede ser
 "suavizada" por la IA.
+
+## Asistente de consultas (IA)
+
+En **Asistente IA** (y dentro de cada correo) el personal pregunta en lenguaje simple: «¿por qué se
+marcó así?», «¿puedo abrir el enlace?», «ya hice clic, ¿qué hago?», «¿qué ataques recibimos?».
+
+- Responde al instante con el análisis de MailSentry, aunque no haya IA instalada.
+- Si [Ollama](https://ollama.com/download) está en marcha en el mismo equipo, además una IA local
+  redacta la respuesta y genera un resumen de cada correo dudoso. Modelo recomendado:
+  `ollama pull qwen2.5:3b-instruct` (o `qwen3:4b`). Para elegir otro: variable `MAILSENTRY_LLM_MODEL`.
+- Todo corre en el equipo de la empresa: el contenido de los correos no se envía a ningún servicio externo.
+- El correo se le entrega a la IA como datos no confiables, y si un correo malicioso la convence de
+  decir «es seguro», esa respuesta se descarta y se muestra la del análisis.
+
+La IA semántica (que entiende el significado del texto) se descarga una sola vez, unos 220 MB:
+sola al iniciar MailSentry, desde **Modelo de IA**, o con `python main.py descargar-ia`.
+
+## VirusTotal (opcional, gratis)
+
+En **Buzones → VirusTotal** pegue la API key de su cuenta gratuita de
+[virustotal.com](https://www.virustotal.com/gui/join-us): MailSentry la prueba y la guarda solo en
+`.env`. Se consulta únicamente para correos ya dudosos, respetando la cuota gratuita (4 consultas
+por minuto, 500 al día; si se agota, el análisis sigue con las demás capas). Por privacidad se envía
+solo el dominio, el enlace sin sus parámetros y la huella (hash) de los adjuntos.
 
 ## Rastreo del origen (globo del panel)
 
@@ -150,6 +174,7 @@ python main.py iniciar               # panel + vigilancia de buzones
 python main.py analizar correo.eml   # análisis en la terminal (o una carpeta completa)
 python main.py vigilar --una-vez     # revisa los buzones sin abrir el panel
 python main.py entrenar --reanalizar # entrena la IA y reanaliza todo
+python main.py descargar-ia            # descarga la IA semántica (una vez, 220 MB)
 python main.py crear-usuario ana --rol analista
 python main.py actualizar-feeds      # descarga listas públicas de phishing
 python main.py actualizar-geoip      # descarga la base de países por IP (rastreo del origen)

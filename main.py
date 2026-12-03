@@ -67,6 +67,10 @@ def cmd_iniciar(args) -> None:
     host = args.host or config.host
     puerto = args.puerto or config.puerto
     app = crear_app(config)
+    if config.peso_ml > 0:
+        from mailsentry.deteccion import semantica
+
+        semantica.descargar_en_segundo_plano()
     if not args.sin_vigilancia and config.buzones:
         vigilante.iniciar_en_segundo_plano(config)
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{puerto}"
@@ -214,6 +218,18 @@ def cmd_entrenar(args) -> None:
     print(f"Modelo entrenado: {meta}")
     if args.reanalizar:
         print(f"{servicio.reanalizar_todo(config)} correos reanalizados.")
+
+
+def cmd_descargar_ia(args) -> None:
+    """Descarga el modelo de IA semántica (embeddings) a data/modelos_ia."""
+    from mailsentry.deteccion import semantica
+
+    if not semantica.FASTEMBED_DISPONIBLE:
+        sys.exit(r"Falta la librería fastembed: .venv\Scripts\python.exe -m pip install fastembed")
+    print("Descargando el modelo de IA semántica (unos 220 MB, solo la primera vez)...")
+    if not semantica.descargar_modelo():
+        sys.exit("No se pudo descargar. Revise la conexión a internet e intente de nuevo.")
+    print(f"Listo: {semantica.DIR_MODELOS}")
 
 
 def cmd_reanalizar(args) -> None:
@@ -418,6 +434,9 @@ def main() -> None:
     p.add_argument("--reanalizar", action="store_true")
     p.add_argument("--demo", action="store_true")
     p.set_defaults(func=cmd_entrenar)
+
+    p = sub.add_parser("descargar-ia", help="descarga el modelo de IA semántica (una sola vez)")
+    p.set_defaults(func=cmd_descargar_ia)
 
     p = sub.add_parser("reanalizar", help="vuelve a analizar todos los correos guardados")
     p.add_argument("--demo", action="store_true")

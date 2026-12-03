@@ -8,7 +8,7 @@
   --superficie-3: #232323;
   --texto: #f5f5f5;
   --texto-2: #a6a6a6;
-  --texto-3: #7a7a7a;
+  --texto-3: #929292;
   --borde: rgba(255, 255, 255, 0.07);
   --borde-fuerte: rgba(255, 255, 255, 0.16);
   --grid: #242424;
@@ -312,6 +312,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 dl.datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 dl.datos dt { color: var(--texto-3); font-size: 12.5px; padding-top: 1px; }
 dl.datos dd { margin: 0; overflow-wrap: anywhere; }
+dl.datos.protector-capacidades { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+dl.datos.protector-capacidades dt { font-weight: 600; color: var(--texto); font-size: 13px; margin-top: 10px; }
+dl.datos.protector-capacidades dt:first-child { margin-top: 0; }
 pre.cuerpo { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 14px; margin: 0; max-height: 420px; overflow-y: auto; font-size: 13px; font-family: var(--fuente); color: var(--texto-2); }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .acciones form { margin: 0; }
@@ -446,3 +449,430 @@ body.revelar .kpis > *:nth-child(5) { animation-delay: .32s; }
   .intro { display: none; }
   body.con-intro .lateral, body.con-intro .contenido > * { opacity: 1; }
 }
+
+
+/* ---------- Módulo Protector: Enlaces, QR y Teléfonos (Heurísticas Nielsen) ---------- */
+.protector-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 22px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .protector-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.protector-info-card .protector-capacidades dd {
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.protector-info-card .protector-capacidades dd:last-child {
+  margin-bottom: 0;
+}
+
+.dropzone-qr {
+  border: 1.5px dashed var(--borde-fuerte);
+  background: var(--superficie-2);
+  border-radius: 10px;
+  padding: 18px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .18s ease, background-color .18s ease;
+  position: relative;
+}
+.dropzone-qr:hover, .dropzone-qr.activo {
+  border-color: var(--calor);
+  background: rgba(229, 103, 43, 0.06);
+}
+.dropzone-qr input[type="file"] {
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dropzone-icono-caja {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 8px;
+  border-radius: 9px;
+  background: var(--superficie-3);
+  border: 1px solid var(--borde-fuerte);
+  display: grid;
+  place-items: center;
+  color: var(--texto-2);
+}
+.dropzone-qr:hover .dropzone-icono-caja {
+  color: var(--calor-brillo);
+  border-color: rgba(229, 103, 43, 0.45);
+}
+.dropzone-qr .dropzone-txt {
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.dropzone-qr .dropzone-atajo {
+  font-size: 11.5px;
+  color: var(--texto-3);
+  margin-top: 6px;
+}
+.dropzone-qr kbd {
+  background: var(--superficie-3);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--texto);
+}
+
+.dropzone-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--superficie-3);
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+.dropzone-preview img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+/* Consultas recientes */
+.recientes-barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  margin-bottom: 14px;
+}
+.recientes-titulo {
+  font-size: 12px;
+  color: var(--texto-3);
+  font-weight: 500;
+}
+.reciente-chip {
+  background: var(--superficie-3);
+  color: var(--texto-2);
+  border: 1px solid var(--borde);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 12px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.reciente-chip:hover {
+  background: var(--calor);
+  color: #fff;
+  border-color: var(--calor);
+}
+.reciente-chip:focus-visible,
+.dropzone-qr:focus-within,
+.acordeon-tecnico summary:focus-visible,
+.guia-celular summary:focus-visible,
+.btn-limpiar:focus-visible {
+  outline: 2px solid var(--calor-brillo);
+  outline-offset: 2px;
+}
+
+/* Botón con estado de carga */
+.btn-acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.btn-limpiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--borde-fuerte);
+  color: var(--texto-2);
+  padding: 7px 13px;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.btn-limpiar:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+
+.spinner-cargando {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,.3);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: girar .7s linear infinite;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Tarjetas de Veredicto Jerárquico (Nivel 1 Pirámide) */
+.hero-veredicto {
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 20px;
+  border: 1px solid transparent;
+}
+@media (max-width: 760px) {
+  .hero-veredicto { grid-template-columns: 1fr; gap: 14px; text-align: left; }
+}
+.hero-veredicto.v-seguro {
+  background: linear-gradient(135deg, rgba(12,163,12,.12) 0%, rgba(18,18,18,0.95) 100%);
+  border-color: rgba(12,163,12,.35);
+}
+.hero-veredicto.v-neutro {
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.12) 0%, rgba(18, 18, 18, 0.95) 100%);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+.hero-veredicto.v-sospechoso {
+  background: linear-gradient(135deg, rgba(250,178,25,.12) 0%, rgba(18,18,18,0.95) 100%);
+  border-color: rgba(250,178,25,.35);
+}
+.hero-veredicto.v-peligroso {
+  background: linear-gradient(135deg, rgba(208,59,59,.18) 0%, rgba(18,18,18,0.95) 100%);
+  border-color: rgba(208,59,59,.45);
+}
+
+.hero-icono-caja {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--superficie-2);
+  border: 1px solid var(--borde-fuerte);
+  color: var(--texto-2);
+}
+.v-peligroso .hero-icono-caja {
+  background: rgba(208, 59, 59, 0.16);
+  border-color: rgba(208, 59, 59, 0.45);
+  color: var(--critico-texto);
+}
+.v-sospechoso .hero-icono-caja {
+  background: rgba(250, 178, 25, 0.14);
+  border-color: rgba(250, 178, 25, 0.4);
+  color: var(--aviso);
+}
+.v-seguro .hero-icono-caja {
+  background: rgba(12, 163, 12, 0.14);
+  border-color: rgba(12, 163, 12, 0.4);
+  color: var(--bien-texto);
+}
+.hero-titular {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  letter-spacing: -0.01em;
+}
+.hero-recomendacion {
+  font-size: 13.5px;
+  color: var(--texto);
+  line-height: 1.45;
+  margin: 0;
+}
+.hero-puntaje-caja {
+  text-align: right;
+  flex: none;
+}
+.hero-puntaje-num {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.hero-puntaje-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--texto-3);
+  margin-top: 3px;
+}
+
+/* Barra de riesgo visual */
+.barra-riesgo-fondo {
+  width: 100%;
+  height: 6px;
+  background: var(--superficie-3);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.barra-riesgo-progreso {
+  height: 100%;
+  border-radius: 3px;
+  transition: width .4s ease;
+}
+
+/* Acordeón técnico colapsable (Nivel 3 Pirámide) */
+.acordeon-tecnico {
+  background: var(--superficie-2);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 20px;
+}
+.acordeon-tecnico summary {
+  padding: 14px 18px;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--texto-2);
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.acordeon-tecnico summary:hover {
+  background: var(--superficie-3);
+  color: var(--texto);
+}
+.acordeon-contenido {
+  padding: 0 18px 18px;
+}
+
+/* Tooltips de ayuda explicativa */
+.badge-ayuda {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--superficie-3);
+  border: 1px solid var(--borde-fuerte);
+  color: var(--texto-3);
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 5px;
+  cursor: help;
+  vertical-align: middle;
+}
+.badge-ayuda:hover {
+  background: var(--calor);
+  color: #fff;
+  border-color: var(--calor);
+}
+
+.acordeon-resumen-titulo,
+.guia-celular-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.prefijo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--calor-brillo);
+  font-size: 13.5px;
+  margin-bottom: 6px;
+}
+
+/* Guía de celular / PWA colapsable */
+.guia-celular {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-top: 20px;
+}
+.guia-celular summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--texto-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.guia-celular summary:hover {
+  color: var(--texto);
+}
+.guia-celular summary svg {
+  color: var(--calor-brillo);
+  flex-shrink: 0;
+}
+.guia-celular-pasos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.guia-paso {
+  background: var(--superficie-2);
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--borde);
+}
+.guia-paso b {
+  color: var(--texto);
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.guia-paso p {
+  color: var(--texto-2);
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.resultado-meta-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--borde);
+  padding-bottom: 12px;
+}
+.resultado-prefijo-caja {
+  background: var(--superficie-2);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+/* ---------------------------------------------------------------- asistente de consultas */
+.asistente { display: flex; flex-direction: column; gap: 12px; }
+.asis-mensajes { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; padding-right: 4px; }
+.asis-msg { max-width: 88%; padding: 10px 14px; border-radius: 12px; line-height: 1.5; font-size: 14px; border: 1px solid var(--borde); }
+.asis-msg p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.asis-bot { align-self: flex-start; background: var(--superficie); }
+.asis-yo { align-self: flex-end; background: rgba(229, 103, 43, 0.14); border-color: rgba(229, 103, 43, 0.35); }
+.asis-ia { border-left: 3px solid var(--calor); }
+.asis-fuente { display: block; margin-top: 6px; font-size: 11.5px; color: var(--texto-2, #9a9a9a); }
+.asis-pensando p::after { content: "…"; animation: asis-puntos 1.2s steps(3, end) infinite; }
+@keyframes asis-puntos { 0% { content: "."; } 33% { content: ".."; } 66% { content: "…"; } }
+.asis-sugerencias { display: flex; flex-wrap: wrap; gap: 6px; }
+.asis-sugerencias .chip { border: 1px solid var(--borde-fuerte); background: transparent; cursor: pointer; font: inherit; font-size: 12.5px; }
+.asis-form { display: flex; gap: 8px; }
+.asis-form input { flex: 1; min-width: 0; }
+.asis-nota { margin: 0; font-size: 12px; }
+.oculto-accesible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .asis-pensando p::after { animation: none; } }

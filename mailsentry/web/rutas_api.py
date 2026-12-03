@@ -89,3 +89,62 @@ def estadisticas_api():
     periodo = request.args.get("periodo", "30d")
     with db.sesion() as s:
         return jsonify(estadisticas.calcular(s, cfg(), periodo, request.args.get("buzon") or None))
+
+
+@bp.post("/verificar")
+def verificar():
+    """Verifica si una URL o código QR es seguro o malicioso."""
+    url = ""
+    es_qr = False
+    datos_crudos = None
+
+    if request.is_json:
+        payload = request.get_json(silent=True)
+        payload = payload if isinstance(payload, dict) else {}
+        url = str(payload.get("url") or "").strip()
+        if not url and payload.get("qr_base64"):
+            try:
+                datos_crudos = base64.b64decode(payload["qr_base64"], validate=True)
+                if len(datos_crudos) > 5 * 1024 * 1024:
+                    return jsonify(error="La imagen QR supera el límite de 5 MB"), 413
+                es_qr = True
+            except Exception:
+                return jsonify(error="qr_base64 inválido"), 400
+    else:
+        url = request.form.get("url") or request.args.get("url") or ""
+        if "archivo" in request.files:
+            datos_crudos = request.files["archivo"].read(5 * 1024 * 1024 + 1)
+            if len(datos_crudos) > 5 * 1024 * 1024:
+                return jsonify(error="La imagen QR supera el límite de 5 MB"), 413
+            es_qr = True
+
+    if not url and not datos_crudos:
+        return jsonify(error="Debe proporcionar 'url' o archivo/qr_base64"), 400
+
+    from ..verificador import verificar_enlace
+
+    with db.sesion() as s:
+        ctx = servicio.construir_contexto(s, cfg())
+
+    res = verificar_enlace(datos_crudos if es_qr else url, ctx=ctx, es_qr=es_qr)
+    return jsonify(res.a_dict()), 200
+
+
+@bp.post("/verificar-telefono")
+def verificar_telefono():
+    """Inspecciona un número telefónico para identificar país, operador y riesgos (Wangiri)."""
+    numero = ""
+    if request.is_json:
+        payload = request.get_json(silent=True)
+        payload = payload if isinstance(payload, dict) else {}
+        numero = str(payload.get("numero") or payload.get("telefono") or "").strip()
+    else:
+        numero = (request.form.get("numero") or request.form.get("telefono") or request.args.get("numero") or "").strip()
+
+    if not numero:
+        return jsonify(error="Debe proporcionar 'numero' o 'telefono'"), 400
+
+    from ..telefonia import inspeccionar_telefono
+
+    res = inspeccionar_telefono(numero)
+    return jsonify(res.a_dict()), 200

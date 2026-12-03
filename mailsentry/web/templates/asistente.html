@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Asistente IA{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Asistente de seguridad</h1>
+    <p>Consultas sobre correos sospechosos y qué hacer ante un posible ataque.</p>
+  </div>
+  <div class="acciones">
+    {% if ia.disponible %}<span class="badge b-legitimo"><span class="ico">✓</span>IA local activa · {{ ia.modelo }}</span>
+    {% else %}<span class="badge b-sospechoso"><span class="ico">!</span>IA local apagada · respuestas por reglas</span>{% endif %}
+  </div>
+</div>
+<section class="tarjeta">
+  {% set correo_id = None %}
+  {% include "_asistente.html" %}
+</section>
+{% if not ia.disponible %}
+<section class="tarjeta mt">
+  <h3>Activar la IA conversacional (opcional)</h3>
+  <p class="sec">El asistente ya responde con el análisis de MailSentry. Para respuestas redactadas por IA, instale
+    <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama ↗</a> en este equipo y descargue un
+    modelo liviano, por ejemplo: <code>ollama pull qwen2.5:3b-instruct</code>. Todo corre en la PC de la empresa; el
+    contenido de los correos no se envía a ningún servicio externo.</p>
+</section>
+{% endif %}
+{% endblock %}

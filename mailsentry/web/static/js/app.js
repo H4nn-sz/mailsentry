@@ -113,4 +113,282 @@
       });
     }
   }
+
+  // PWA Service Worker
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
+    });
+  }
+
+  // ---------- Protector: Enlaces, QR y Teléfonos (UX Nielsen) ----------
+  var formProtector = document.getElementById("form-protector");
+  if (formProtector) {
+    var inputUrl = document.getElementById("url");
+    var inputQr = document.getElementById("archivo_qr");
+    var dropzone = document.getElementById("dropzone-qr");
+    var previewCaja = document.getElementById("qr-preview");
+    var btnSubmit = formProtector.querySelector("button[type=submit]");
+    var btnLimpiar = document.getElementById("btn-limpiar");
+    var contenedorRecientes = document.getElementById("recientes-chips");
+
+    // 1. Prevención de errores: sanitización de comillas tipográficas
+    var limpiarTexto = function (str) {
+      if (!str) return "";
+      return str.replace(/^[“”«»"']+|[“”«»"']+$/g, "").trim();
+    };
+
+    if (inputUrl) {
+      inputUrl.addEventListener("blur", function () {
+        inputUrl.value = limpiarTexto(inputUrl.value);
+      });
+    }
+
+    // 2. Control del usuario: Limpiar formulario y atajo tecla Esc
+    var limpiarFormulario = function () {
+      if (inputUrl) inputUrl.value = "";
+      if (inputQr) inputQr.value = "";
+      if (previewCaja) previewCaja.classList.add("oculto");
+      var seccionResultados = document.querySelectorAll(".resultado-seccion");
+      seccionResultados.forEach(function (sec) { sec.classList.add("oculto"); });
+      if (inputUrl) inputUrl.focus();
+    };
+
+    if (btnLimpiar) {
+      btnLimpiar.addEventListener("click", function (e) {
+        e.preventDefault();
+        limpiarFormulario();
+      });
+    }
+
+    window.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.activeElement === inputUrl) {
+        limpiarFormulario();
+      }
+    });
+
+    // 3. Vista previa de imagen QR
+    var mostrarPreviaImagen = function (file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      if (file.size > 5 * 1024 * 1024) {
+        alert("La imagen seleccionada supera el límite de 5 MB. Por favor, recórtela.");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        if (previewCaja) {
+          var img = previewCaja.querySelector("img");
+          var nombre = previewCaja.querySelector(".qr-nombre-archivo");
+          if (img) img.src = e.target.result;
+          if (nombre) nombre.textContent = file.name || "Captura pegada";
+          previewCaja.classList.remove("oculto");
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    if (inputQr) {
+      inputQr.addEventListener("change", function () {
+        if (inputQr.files && inputQr.files[0]) {
+          mostrarPreviaImagen(inputQr.files[0]);
+        }
+      });
+    }
+
+    // 4. Flexibilidad: Arrastrar y Soltar (Drag & Drop)
+    if (dropzone) {
+      ["dragenter", "dragover"].forEach(function (eventName) {
+        dropzone.addEventListener(eventName, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add("activo");
+        });
+      });
+
+      ["dragleave", "drop"].forEach(function (eventName) {
+        dropzone.addEventListener(eventName, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove("activo");
+        });
+      });
+
+      dropzone.addEventListener("drop", function (e) {
+        var dt = e.dataTransfer;
+        var files = dt.files;
+        if (files && files.length > 0) {
+          inputQr.files = files;
+          mostrarPreviaImagen(files[0]);
+        }
+      });
+    }
+
+    // 5. Flexibilidad: Pegar desde el portapapeles (Ctrl+V) en toda la página
+    window.addEventListener("paste", function (e) {
+      var clipboardData = e.clipboardData || window.clipboardData;
+      if (!clipboardData) return;
+
+      // Si pegó una imagen (screenshot)
+      var items = clipboardData.items;
+      if (items) {
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf("image") !== -1) {
+            var file = items[i].getAsFile();
+            if (file) {
+              var dt = new DataTransfer();
+              dt.items.add(file);
+              inputQr.files = dt.files;
+              mostrarPreviaImagen(file);
+              return;
+            }
+          }
+        }
+      }
+
+      // Si pegó texto y no está enfocado en el input, enfocar y sanitizar
+      if (document.activeElement !== inputUrl && clipboardData.getData) {
+        var textoPegado = clipboardData.getData("text");
+        if (textoPegado && textoPegado.trim()) {
+          inputUrl.value = limpiarTexto(textoPegado);
+          inputUrl.focus();
+          e.preventDefault();
+        }
+      }
+    });
+
+    // 6. Visibilidad de estado: Spinner y desactivar botón durante envío
+    formProtector.addEventListener("submit", function (e) {
+      var texto = inputUrl ? limpiarTexto(inputUrl.value) : "";
+      if (inputUrl) inputUrl.value = texto;
+
+      var tieneArchivo = inputQr && inputQr.files && inputQr.files.length > 0;
+      if (!texto && !tieneArchivo) {
+        e.preventDefault();
+        alert("Por favor, ingrese un enlace, número telefónico o seleccione una imagen con código QR.");
+        if (inputUrl) inputUrl.focus();
+        return;
+      }
+
+      // Guardar en consultas recientes de la sesión (Reconocimiento antes que recuerdo)
+      if (texto) {
+        guardarReciente(texto);
+      }
+
+      if (btnSubmit) {
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = '<span class="spinner-cargando"></span>Inspeccionando amenaza...';
+      }
+    });
+
+    // 7. Reconocimiento antes que recuerdo: Historial de sesión
+    var guardarReciente = function (consulta) {
+      try {
+        var lista = JSON.parse(sessionStorage.getItem("ms_recientes") || "[]");
+        lista = lista.filter(function (item) { return item !== consulta; });
+        lista.unshift(consulta);
+        if (lista.length > 5) lista = lista.slice(0, 5);
+        sessionStorage.setItem("ms_recientes", JSON.stringify(lista));
+      } catch (err) {}
+    };
+
+    var pintarRecientes = function () {
+      if (!contenedorRecientes) return;
+      try {
+        var lista = JSON.parse(sessionStorage.getItem("ms_recientes") || "[]");
+        if (lista.length === 0) {
+          var barra = document.getElementById("recientes-barra");
+          if (barra) barra.classList.add("oculto");
+          return;
+        }
+        var barra = document.getElementById("recientes-barra");
+        if (barra) barra.classList.remove("oculto");
+        contenedorRecientes.innerHTML = "";
+        lista.forEach(function (item) {
+          var chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "reciente-chip";
+          chip.textContent = item.length > 32 ? item.substring(0, 30) + "…" : item;
+          chip.title = item;
+          chip.addEventListener("click", function () {
+            inputUrl.value = item;
+            formProtector.submit();
+          });
+          contenedorRecientes.appendChild(chip);
+        });
+      } catch (err) {}
+    };
+
+    pintarRecientes();
+  }
+  // Asistente de consultas: respuesta inmediata (reglas) y, si hay IA local, una redactada por la IA
+  document.querySelectorAll("[data-asistente]").forEach(function (caja) {
+    var lista = caja.querySelector("[data-mensajes]");
+    var form = caja.querySelector("[data-form]");
+    var campo = form.querySelector("input");
+    var boton = form.querySelector("button");
+    var historial = [];
+    var sinIa = false;
+
+    var agregar = function (clase, texto, fuente) {
+      var div = document.createElement("div");
+      div.className = "asis-msg " + clase;
+      var p = document.createElement("p");
+      p.textContent = texto;
+      div.appendChild(p);
+      if (fuente) {
+        var s = document.createElement("span");
+        s.className = "asis-fuente";
+        s.textContent = fuente;
+        div.appendChild(s);
+      }
+      lista.appendChild(div);
+      lista.scrollTop = lista.scrollHeight;
+      return div;
+    };
+
+    var pedir = function (pregunta, motor) {
+      var cuerpo = { pregunta: pregunta, motor: motor, historial: historial.slice(-6) };
+      if (caja.dataset.correo) cuerpo.correo_id = caja.dataset.correo;
+      return fetch(caja.dataset.url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": caja.dataset.csrf },
+        body: JSON.stringify(cuerpo)
+      }).then(function (r) {
+        return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Error " + r.status); return d; });
+      });
+    };
+
+    var preguntar = function (pregunta) {
+      pregunta = pregunta.trim();
+      if (!pregunta) return;
+      agregar("asis-yo", pregunta);
+      campo.value = "";
+      boton.disabled = true;
+      pedir(pregunta, "reglas").then(function (d) {
+        agregar("asis-bot", d.respuesta, "Análisis de MailSentry");
+        if (sinIa) { historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta }); return; }
+        var espera = agregar("asis-bot asis-ia asis-pensando", "La IA local está redactando una respuesta");
+        return pedir(pregunta, "ia").then(function (ia) {
+          espera.remove();
+          if (ia.sin_ia) {
+            sinIa = true;
+            historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta });
+            return;
+          }
+          var nota = ia.fuente === "ia" ? "IA local · " + ia.modelo : "Revisado por seguridad";
+          if (ia.avisos && ia.avisos.length) nota += " · " + ia.avisos.join(" ");
+          agregar("asis-bot asis-ia", ia.respuesta, nota);
+          historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: ia.respuesta });
+        }).catch(function () { espera.remove(); });
+      }).catch(function (e) {
+        agregar("asis-bot", "No se pudo responder: " + e.message);
+      }).then(function () { boton.disabled = false; campo.focus(); });
+    };
+
+    form.addEventListener("submit", function (ev) { ev.preventDefault(); preguntar(campo.value); });
+    caja.querySelectorAll("[data-sugerencia]").forEach(function (b) {
+      b.addEventListener("click", function () { preguntar(b.textContent); });
+    });
+  });
 })();

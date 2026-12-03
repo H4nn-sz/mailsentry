@@ -34,9 +34,15 @@ def token_csrf() -> str:
 
 
 def verificar_csrf() -> None:
-    enviado = request.form.get("_csrf") or request.headers.get("X-CSRF-Token") or ""
+    cuerpo = request.get_json(silent=True) if request.is_json else None
+    enviado = str(
+        request.form.get("_csrf")
+        or request.headers.get("X-CSRF-Token")
+        or (cuerpo.get("_csrf") if isinstance(cuerpo, dict) else None)
+        or ""
+    )
     esperado = session.get("_csrf", "")
-    if not esperado or not hmac.compare_digest(enviado, esperado):
+    if not esperado or not hmac.compare_digest(enviado.encode(), esperado.encode()):
         abort(400, "Token de seguridad inválido. Recargue la página e intente de nuevo.")
 
 

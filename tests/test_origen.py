@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("MAILSENTRY_IA_ASYNC", "0")
 
 from mailsentry import geoip, origen, paises  # noqa: E402
 from mailsentry.parser import parsear  # noqa: E402

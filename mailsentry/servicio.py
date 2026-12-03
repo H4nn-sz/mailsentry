@@ -14,14 +14,16 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import alertas, db, geoip, origen
+from . import alertas, db, geoip, ia_worker, origen
 from .config import Config
 from .db import Correo, Empleado, ReglaLista
 from .deteccion import Contexto, Persona, analizar
 from .deteccion.dominios import dominio_registrable
 from .deteccion.inteligencia import VirusTotal, cargar_feeds
+from .deteccion.memoria import buscar_campana_similar
 from .deteccion.ml import modelo_cacheado, texto_para_modelo
-from .deteccion.modelos import Resultado
+from .deteccion.modelos import Indicador, Resultado
+from .deteccion import semantica
 from .parser import CorreoParseado, parsear
 from .util import ahora, recortar
 
@@ -34,6 +36,17 @@ class Procesado:
     correo: Correo
     nuevo: bool
     resultado: Resultado | None = None
+
+
+def cliente_virustotal(config: Config) -> VirusTotal | None:
+    """Cliente compartido (la cuota y la caché se cuentan para toda la instalación)."""
+    clave = config.virustotal_key
+    if not clave:
+        return None
+    if clave not in _virustotal:
+        _virustotal.clear()  # si cambió la clave, la anterior ya no se usa
+        _virustotal[clave] = VirusTotal(clave)
+    return _virustotal[clave]
 
 
 def construir_contexto(s: Session, config: Config) -> Contexto:
@@ -51,10 +64,6 @@ def construir_contexto(s: Session, config: Config) -> Contexto:
         for d in s.scalars(select(Correo.remitente_dominio).where(Correo.veredicto == "legitimo").distinct())
         if d
     }
-    clave_vt = config.virustotal_key
-    if clave_vt and clave_vt not in _virustotal:
-        _virustotal[clave_vt] = VirusTotal(clave_vt)
-
     return Contexto(
         dominios_propios=propios,
         vips=vips,
@@ -64,7 +73,7 @@ def construir_contexto(s: Session, config: Config) -> Contexto:
         dominios_conocidos=conocidos,
         feeds=cargar_feeds(),
         modelo=modelo_cacheado(config.ruta_modelo) if config.peso_ml > 0 else None,
-        intel=_virustotal.get(clave_vt) if clave_vt else None,
+        intel=cliente_virustotal(config),
         umbral_sospechoso=config.umbral_sospechoso,
         umbral_phishing=config.umbral_phishing,
         umbral_critico=config.umbral_critico,
@@ -179,6 +188,9 @@ def procesar(
         )
         _aplicar_resultado(correo, parseado, resultado)
         _aplicar_origen(correo, parseado, config)
+
+        _aplicar_memoria(s, correo, resultado, config)
+
         s.add(correo)
         _registrar_empleados(s, parseado, ctx, resultado)
         s.commit()
@@ -186,7 +198,48 @@ def procesar(
     log.info("Analizado: %s | %s | %s", correo.remitente_email, recortar(correo.asunto, 60), resultado.resumen())
     if alertar and resultado.es_amenaza:
         alertas.notificar(correo, config)
+    if config.peso_ml > 0:
+        ia_worker.encolar_enriquecimiento(correo.id, correo.puntaje)
     return Procesado(correo, True, resultado)
+
+
+def _aplicar_memoria(s: Session, correo: Correo, resultado: Resultado, config: Config) -> None:
+    """Capa 2: guarda el embedding y suma la señal de campaña similar a un phishing confirmado."""
+    if config.peso_ml <= 0:
+        return
+    vec = semantica.codificar(correo.texto)
+    if vec is None:
+        return
+    correo.vector_embedding = semantica.vector_a_bytes(vec)
+    similar = buscar_campana_similar(s, vec, huella_actual=correo.huella)
+    if not similar:
+        return
+    sim_pct = round(similar["similitud"] * 100)
+    resultado.indicadores.append(Indicador(
+        "IA_CAMPANA_SIMILAR",
+        f"Similitud semántica con ataque previo ({sim_pct}%)",
+        f"Coincide {sim_pct}% en redacción e intención con el correo confirmado "
+        f"#{similar['correo_id']} ({similar['asunto'][:80]}).",
+        15,
+        "alta",
+        {"bec": 0.5, "suplantacion_marca": 0.5},
+        marca=similar["marca"],
+    ))
+    resultado.indicadores.sort(key=lambda i: (-i.puntos, i.codigo))
+    puntaje = min(100, correo.puntaje + 15)
+    correo.puntaje = resultado.puntaje = puntaje
+    if puntaje >= config.umbral_phishing:
+        correo.veredicto = resultado.veredicto = "phishing"
+        correo.nivel_riesgo = resultado.nivel = "critico" if puntaje >= config.umbral_critico else "alto"
+    elif puntaje >= config.umbral_sospechoso:
+        if correo.veredicto == "legitimo":
+            correo.veredicto = resultado.veredicto = "sospechoso"
+        if correo.nivel_riesgo == "bajo":
+            correo.nivel_riesgo = resultado.nivel = "medio"
+    if correo.veredicto != "legitimo" and correo.categoria == "ninguna":
+        correo.categoria = resultado.categoria = "suplantacion_marca" if similar["marca"] else "otro"
+        correo.marca_suplantada = resultado.marca = similar["marca"]
+    correo.indicadores = [i.a_dict() for i in resultado.indicadores]
 
 
 def procesar_desde_buzon(crudo: bytes, config: Config, *, buzon, ctx: Contexto | None, fuente: str) -> list[Procesado]:
@@ -211,6 +264,7 @@ def reanalizar(s: Session, correo: Correo, config: Config, ctx: Contexto | None 
     resultado = analizar(parseado, ctx or construir_contexto(s, config))
     _aplicar_resultado(correo, parseado, resultado)
     _aplicar_origen(correo, parseado, config)
+    _aplicar_memoria(s, correo, resultado, config)
     return resultado
 
 

@@ -122,7 +122,40 @@ MARCAS: dict[str, dict] = {
     "Entel": {"patrones": ["entel"], "dominios": ["entel.pe"], "solo_remitente": True},
     "Falabella": {"patrones": ["falabella", "cmr"], "dominios": ["falabella.com.pe", "falabella.com", "bancofalabella.pe"]},
     "Ripley": {"patrones": ["ripley"], "dominios": ["ripley.com.pe", "bancoripley.com.pe"]},
+    "Steam": {
+        "patrones": ["steam", "steamcommunity", "steampowered", "valve", "valve software"],
+        "dominios": ["steampowered.com", "steamcommunity.com", "valvesoftware.com"],
+        "terminos": ["steam", "steamcommunity", "steampowered"],
+    },
+    "Discord": {
+        "patrones": ["discord", "discord nitro"],
+        "dominios": ["discord.com", "discord.gg", "discordapp.com"],
+        "terminos": ["discord", "discordapp"],
+    },
+    "Epic Games": {
+        "patrones": ["epic games", "epicgames", "fortnite"],
+        "dominios": ["epicgames.com", "fortnite.com"],
+        "terminos": ["epicgames", "fortnite"],
+    },
+    "Roblox": {
+        "patrones": ["roblox", "robux"],
+        "dominios": ["roblox.com"],
+        "terminos": ["roblox", "robux"],
+    },
 }
+
+# Palabras clave sospechosas en dominios y subdominios (autenticación, verificación, señuelos)
+PALABRAS_CLAVE_DOMINIO = frozenset({
+    "verify", "verification", "verificar", "verificacion", "valide", "validar", "validacion",
+    "account", "cuenta", "login", "signin", "sign-in", "logon", "auth", "authenticate",
+    "authentication", "oauth", "password", "clave", "seguridad", "security", "secure",
+    "protect", "protection", "proteccion", "support", "soporte", "helpdesk", "servicedesk",
+    "admin", "update", "actualizar", "recovery", "recuperar", "unlock", "desbloqueo",
+    "confirm", "confirmar", "billing", "facturacion", "suspended", "suspendida", "suspension",
+    "gift", "free", "trade", "tradeoffer", "reward", "promo", "bonus", "prize", "airdrop",
+    "claim", "giveaway", "wallet", "billetera", "banking", "banca", "token", "session",
+    "credential", "credenciales",
+})
 
 # --------------------------------------------------------------------------
 # Adjuntos

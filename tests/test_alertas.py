@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import time
@@ -12,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("MAILSENTRY_IA_ASYNC", "0")
 
 from mailsentry import alertas  # noqa: E402
 from mailsentry.config import Config  # noqa: E402
@@ -39,6 +41,7 @@ class _Receptor:
 
     def __exit__(self, *args):
         self.servidor.shutdown()
+        self.servidor.server_close()
 
 
 class TestAlertas(unittest.TestCase):

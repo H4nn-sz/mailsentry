@@ -8,7 +8,8 @@ import re
 import threading
 from datetime import timedelta
 
-from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, session, url_for
+from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request,
+                   session, url_for)
 from sqlalchemy import and_, delete, func, or_, select
 from werkzeug.security import generate_password_hash
 
@@ -221,7 +222,9 @@ def correo(correo_id: int):
         reglas = s.scalars(select(ReglaLista).where(
             ReglaLista.valor.in_((c.remitente_email, c.remitente_dominio)))).all()
         tiene_original = s.scalar(select(Correo.original.is_not(None)).where(Correo.id == c.id))
-    return render_template("correo.html", c=c, empleado=empleado, mismo_dominio=mismo_dominio, reglas=reglas,
+    from .. import llm
+
+    return render_template("correo.html", c=c, empleado=empleado, ia=llm.estado(), mismo_dominio=mismo_dominio, reglas=reglas,
                            cuerpo=desarmar_texto(c.resumen), tiene_original=tiene_original,
                            dominio_compartido=c.remitente_dominio in CORREO_GRATUITO or cfg_es_propio(c.remitente_dominio),
                            umbrales=(cfg().umbral_sospechoso, cfg().umbral_phishing, cfg().umbral_critico))
@@ -235,6 +238,9 @@ def revisar(correo_id: int):
         c = s.get(Correo, correo_id) or abort(404)
         if accion == "confirmar":
             c.etiqueta, c.estado = "phishing", "confirmado"
+            from ..deteccion.memoria import indexar_correo
+
+            indexar_correo(c)
         elif accion == "falso_positivo":
             c.etiqueta, c.estado = "legitimo", "falso_positivo"
         elif accion == "en_revision":
@@ -334,6 +340,146 @@ def analizar():
         if len(resultados) == 1:
             return redirect(url_for("panel.correo", correo_id=resultados[0]["correo"].id))
     return render_template("analizar.html", resultados=resultados)
+
+
+# ------------------------------------------------------------------ verificador de enlaces, QR y teléfonos
+
+@bp.route("/verificar-link", methods=["GET", "POST"])
+@requiere_rol("lector")
+def verificar_link():
+    resultado = None
+    resultado_tel = None
+    texto_ingresado = ""
+
+    from ..telefonia import es_posible_numero_telefono, inspeccionar_telefono
+    from ..verificador import extraer_urls_de_texto, verificar_enlace
+
+    # Petición GET con parámetros (ej. desde el Web Share Target de un celular o enlace directo)
+    param_texto = (request.args.get("url") or request.args.get("text") or "").strip()
+    if request.method == "GET" and param_texto:
+        # Si el cliente HTTP envió un '+' sin codificar en query string (ej. "?text=+234..."),
+        # WSGI lo decodifica como espacio. Recuperamos el prefijo '+' si estaba en la URL cruda.
+        raw_qs = request.query_string.decode("utf-8", errors="ignore")
+        if ("url=+" in raw_qs or "text=+" in raw_qs) and not param_texto.startswith("+"):
+            param_texto = "+" + param_texto.lstrip()
+        texto_ingresado = param_texto
+        with db.sesion() as s:
+            ctx = servicio.construir_contexto(s, cfg())
+        if es_posible_numero_telefono(param_texto) and not param_texto.lower().startswith(("http://", "https://")) and "." not in param_texto:
+            resultado_tel = inspeccionar_telefono(param_texto)
+        else:
+            urls = extraer_urls_de_texto(param_texto)
+            resultado = verificar_enlace(urls[0] if urls else param_texto, ctx=ctx)
+
+    elif request.method == "POST":
+        archivo_qr = request.files.get("archivo_qr")
+        texto = request.form.get("url", "").strip()
+        tipo_forzado = request.form.get("tipo", "auto")
+        texto_ingresado = texto
+
+        with db.sesion() as s:
+            ctx = servicio.construir_contexto(s, cfg())
+
+        if archivo_qr and archivo_qr.filename:
+            datos_img = archivo_qr.read(current_app.config["MAX_QR_CONTENT_LENGTH"] + 1)
+            if len(datos_img) > current_app.config["MAX_QR_CONTENT_LENGTH"]:
+                flash("La imagen QR supera el límite de 5 MB.", "error")
+                return render_template("verificar_link.html", resultado=None, resultado_tel=None, texto_ingresado=texto_ingresado)
+            resultado = verificar_enlace(datos_img, ctx=ctx, es_qr=True)
+            with db.sesion() as s:
+                registrar_evento(s, _usuario(), "verificar_qr", archivo_qr.filename[:120])
+                s.commit()
+        elif texto:
+            es_tel = tipo_forzado == "telefono" or (
+                tipo_forzado == "auto"
+                and es_posible_numero_telefono(texto)
+                and not texto.lower().startswith(("http://", "https://"))
+                and ("/" not in texto)
+            )
+            if es_tel:
+                resultado_tel = inspeccionar_telefono(texto)
+                with db.sesion() as s:
+                    registrar_evento(s, _usuario(), "verificar_telefono", texto[:60])
+                    s.commit()
+            else:
+                urls = extraer_urls_de_texto(texto)
+                url_a_verificar = urls[0] if urls else texto
+                resultado = verificar_enlace(url_a_verificar, ctx=ctx)
+                with db.sesion() as s:
+                    registrar_evento(s, _usuario(), "verificar_link", url_a_verificar[:120])
+                    s.commit()
+        else:
+            flash("Ingrese una dirección web, un número telefónico o seleccione una imagen con código QR.", "error")
+
+    return render_template(
+        "verificar_link.html",
+        resultado=resultado,
+        resultado_tel=resultado_tel,
+        texto_ingresado=texto_ingresado,
+    )
+
+
+# ------------------------------------------------------------------ asistente de consultas (IA)
+
+@bp.get("/asistente")
+@requiere_rol("lector")
+def asistente():
+    from .. import llm
+
+    return render_template("asistente.html", ia=llm.estado(refrescar=True))
+
+
+def _estadisticas_para_asistente(s) -> dict:
+    desde = ahora() - timedelta(days=90)
+    amenazas = s.execute(
+        select(Correo.categoria, func.count()).where(Correo.recibido_en >= desde, Correo.veredicto != "legitimo")
+        .group_by(Correo.categoria)
+    ).all()
+    marcas = s.execute(
+        select(Correo.marca_suplantada, func.count()).where(Correo.recibido_en >= desde,
+                                                            Correo.marca_suplantada.is_not(None))
+        .group_by(Correo.marca_suplantada).order_by(func.count().desc()).limit(3)
+    ).all()
+    return {
+        "periodo": "últimos 90 días",
+        "correos_analizados": s.scalar(select(func.count(Correo.id)).where(Correo.recibido_en >= desde)) or 0,
+        "amenazas_por_tipo": {CATEGORIAS.get(c, c): n for c, n in amenazas},
+        "marcas_mas_imitadas": {m: n for m, n in marcas},
+    }
+
+
+@bp.post("/asistente/preguntar")
+@requiere_rol("lector")
+def asistente_preguntar():
+    """Responde una consulta. motor=reglas es inmediato; motor=ia usa el modelo local (puede tardar)."""
+    from .. import asistente as asis
+
+    datos = request.get_json(silent=True)
+    datos = datos if isinstance(datos, dict) else {}
+    pregunta = str(datos.get("pregunta") or "").strip()
+    if not pregunta:
+        return jsonify(error="Escriba su pregunta."), 400
+    historial = [h for h in (datos.get("historial") or []) if isinstance(h, dict)][-asis.MAX_HISTORIAL:]
+    correo_id = datos.get("correo_id")
+    with db.sesion() as s:
+        hechos = None
+        if correo_id not in (None, ""):
+            try:
+                c = s.get(Correo, int(correo_id))
+            except (TypeError, ValueError):
+                c = None
+            if c is None:
+                return jsonify(error="El correo no existe."), 404
+            hechos = asis.hechos_de_correo(c)
+        extra = None if hechos else _estadisticas_para_asistente(s)
+        if datos.get("motor") != "ia":
+            registrar_evento(s, _usuario(), "consulta_asistente",
+                             (f"Correo #{correo_id}: " if hechos else "") + pregunta[:150])
+            s.commit()
+    respuesta = asis.responder(pregunta, hechos, historial=historial, usar_ia=datos.get("motor") == "ia", extra=extra)
+    if datos.get("motor") == "ia" and respuesta.fuente != "ia" and not respuesta.avisos:
+        return jsonify(sin_ia=True)
+    return jsonify(respuesta.a_dict())
 
 
 # ------------------------------------------------------------------ personal
@@ -489,8 +635,53 @@ def buzones():
     return render_template("buzones.html", buzones=cfg().buzones, estados=imap.estados(),
                            intervalo=cfg().intervalo_buzones, webhook_url=cfg().webhook_url,
                            alerta_nivel=cfg().alerta_nivel_minimo,
+                           vt=_estado_virustotal(),
                            bd_actual=("Local (en este equipo)" if cfg().db_url.startswith("sqlite")
                                       else "Supabase / PostgreSQL · " + describir_url_bd(cfg().db_url).split("@")[-1].split("?")[0]))
+
+
+def _estado_virustotal() -> dict | None:
+    cliente = servicio.cliente_virustotal(cfg())
+    if cliente is None:
+        return None
+    clave = cliente.api_key
+    return {**cliente.estado(), "clave": f"{clave[:4]}…{clave[-4:]}" if len(clave) > 12 else "configurada"}
+
+
+@bp.post("/virustotal/conectar")
+@requiere_rol("admin")
+def conectar_virustotal():
+    """Prueba la API key de VirusTotal y la guarda solo en este equipo (.env)."""
+    from ..config import guardar_variable_env
+    from ..deteccion.inteligencia import VirusTotal
+
+    clave = request.form.get("clave", "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", clave):
+        flash("La API key de VirusTotal tiene 64 caracteres (letras a-f y números). Cópiela completa.", "error")
+        return redirect(url_for("panel.buzones"))
+    ok, mensaje = VirusTotal(clave).probar()
+    if not ok:
+        flash(mensaje, "error")
+        return redirect(url_for("panel.buzones"))
+    guardar_variable_env(cfg().virustotal_env or "VT_API_KEY", clave)
+    with db.sesion() as s:
+        registrar_evento(s, _usuario(), "virustotal_config", "API key conectada")
+        s.commit()
+    flash(mensaje + " Desde ahora se consultan los dominios, enlaces y adjuntos de los correos dudosos.", "ok")
+    return redirect(url_for("panel.buzones"))
+
+
+@bp.post("/virustotal/quitar")
+@requiere_rol("admin")
+def quitar_virustotal():
+    from ..config import guardar_variable_env
+
+    guardar_variable_env(cfg().virustotal_env or "VT_API_KEY", "")
+    with db.sesion() as s:
+        registrar_evento(s, _usuario(), "virustotal_config", "API key quitada")
+        s.commit()
+    flash("VirusTotal desconectado.", "ok")
+    return redirect(url_for("panel.buzones"))
 
 
 @bp.post("/basedatos/conectar")
@@ -611,9 +802,35 @@ def modelo():
     with db.sesion() as s:
         conteo = servicio.conteo_etiquetas(s)
         textos, etiquetas = servicio.datos_entrenamiento(s)
+        dudosos = s.scalars(
+            select(Correo)
+            .where(Correo.etiqueta.is_(None), Correo.prob_ml.is_not(None), Correo.prob_ml.between(0.35, 0.65))
+            .order_by(func.abs(Correo.prob_ml - 0.5), Correo.recibido_en.desc())
+            .limit(10)
+        ).all()
+    from .. import llm
+    from ..deteccion import semantica
+
     return render_template("modelo.html", disponible=ml.SKLEARN_DISPONIBLE, info=ml.info_modelo(cfg().ruta_modelo),
+                           ia_local=llm.estado(), semantica_lista=semantica.modelo_descargado(),
+                           semantica_instalada=semantica.FASTEMBED_DISPONIBLE, descargando=semantica.descargando(),
                            conteo=conteo, minimo=ml.MINIMO_POR_CLASE, muestras=len(textos),
-                           positivos=sum(etiquetas), peso=cfg().peso_ml)
+                           positivos=sum(etiquetas), peso=cfg().peso_ml, dudosos=dudosos)
+
+
+@bp.post("/modelo/descargar-semantica")
+@requiere_rol("admin")
+def descargar_semantica():
+    from ..deteccion import semantica
+
+    if semantica.descargar_en_segundo_plano():
+        flash("Descargando el modelo de IA semántica (unos 220 MB). Tarda uno o dos minutos; "
+              "actualice esta página para ver el estado.", "ok")
+    elif semantica.modelo_descargado():
+        flash("El modelo de IA semántica ya está instalado.", "ok")
+    else:
+        flash("No se pudo iniciar la descarga (falta la librería fastembed o ya se está descargando).", "error")
+    return redirect(url_for("panel.modelo"))
 
 
 @bp.post("/modelo/entrenar")

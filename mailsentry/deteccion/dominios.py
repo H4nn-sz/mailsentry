@@ -8,13 +8,17 @@ import unicodedata
 from functools import lru_cache
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .datos import CORREO_GRATUITO, MARCAS, REDIRECTORES_LEGITIMOS, SUFIJOS_DOBLES
+from .datos import CORREO_GRATUITO, MARCAS, PALABRAS_CLAVE_DOMINIO, REDIRECTORES_LEGITIMOS, SUFIJOS_DOBLES
 
 # Letras de otros alfabetos que se ven idénticas a las latinas
 HOMOGLIFOS = {
+    # Cirílico
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i", "ј": "j",
-    "ѕ": "s", "ԁ": "d", "ɡ": "g", "ӏ": "l", "һ": "h", "ԛ": "q", "ԝ": "w", "ꮃ": "w", "α": "a",
-    "ο": "o", "ν": "v", "τ": "t", "ρ": "p", "κ": "k", "ι": "i", "ı": "i", "ɩ": "l", "ǀ": "l",
+    "ѕ": "s", "ԁ": "d", "ɡ": "g", "ӏ": "l", "һ": "h", "ԛ": "q", "ԝ": "w", "ꮃ": "w", "т": "t",
+    "в": "b", "п": "n", "м": "m", "к": "k", "н": "h",
+    # Griego
+    "α": "a", "ο": "o", "ν": "v", "τ": "t", "ρ": "p", "κ": "k", "ι": "i", "ı": "i", "ɩ": "l",
+    "ǀ": "l", "ε": "e", "υ": "u", "η": "n", "ω": "w",
 }
 # Sustituciones visuales de caracteres latinos (orden importa: secuencias primero)
 SUSTITUCIONES = (
@@ -78,15 +82,55 @@ def es_subdominio_de(host: str, dominio: str) -> bool:
 
 
 def decodificar_punycode(host: str) -> str:
-    partes = []
-    for parte in limpiar_host(host).split("."):
-        if parte.startswith("xn--"):
-            try:
-                parte = parte[4:].encode("ascii").decode("punycode")
-            except Exception:
-                pass
-        partes.append(parte)
-    return ".".join(partes)
+    host_limpio = limpiar_host(host)
+    if not host_limpio:
+        return ""
+    if "xn--" not in host_limpio:
+        return host_limpio
+    try:
+        return host_limpio.encode("ascii").decode("idna")
+    except Exception:
+        partes = []
+        for parte in host_limpio.split("."):
+            if parte.startswith("xn--"):
+                try:
+                    parte = parte[4:].encode("ascii").decode("punycode")
+                except Exception:
+                    pass
+            partes.append(parte)
+        return ".".join(partes)
+
+
+def contiene_unicode_o_punycode(host: str) -> tuple[bool, str]:
+    """Detecta si un host usa Punycode ('xn--') o caracteres no ASCII fuera del alfabeto latino estándar."""
+    limpio = limpiar_host(host)
+    if "xn--" in limpio:
+        return True, "punycode"
+    for c in limpio:
+        if ord(c) > 127:
+            return True, "no_ascii"
+    return False, ""
+
+
+def es_mezcla_alfabetos(texto: str) -> bool:
+    """Detecta si se mezclan caracteres latinos estándar con caracteres de alfabetos foráneos confusables."""
+    dec = decodificar_punycode(texto).lower()
+    tiene_latino = any("a" <= c <= "z" for c in dec)
+    tiene_confusable = any(c in HOMOGLIFOS for c in dec)
+    return tiene_latino and tiene_confusable
+
+
+def palabras_sospechosas_en_host(host: str) -> list[str]:
+    """Extrae palabras clave de seguridad, verificación o señuelos encontradas en el dominio y subdominios."""
+    host_dec = decodificar_punycode(host).lower()
+    tokens = set(re.split(r"[-_.\d/]+", host_dec))
+    return sorted(tokens & PALABRAS_CLAVE_DOMINIO)
+
+
+def guiones_en_dominio(host: str) -> int:
+    """Cuenta el número de guiones en la etiqueta del dominio registrable."""
+    reg = dominio_registrable(host)
+    return etiqueta(reg).count("-")
 
 
 def esqueleto(texto: str) -> str:
@@ -131,24 +175,38 @@ def tecnica_parecido(candidato: str, protegido: str, estricto: bool = False) -> 
         return None
     if ec == ep:
         return f"mismo nombre con otra terminación ({reg_c} en vez de {reg_p})"
-    if esqueleto(ec) == esqueleto(ep):
+
+    ec_dec = decodificar_punycode(ec)
+    ec_esq = esqueleto(ec)
+    ep_esq = esqueleto(ep)
+
+    if ec_esq == ep_esq:
         return "usa caracteres visualmente idénticos (ataque homógrafo)"
-    if ec.replace("-", "") == ep:
+    if ec.replace("-", "") == ep or ec_dec.replace("-", "") == ep:
         return "mismo nombre separado con guiones"
-    if len(ep) >= 5 and _variacion(ec, ep):
-        return f"error tipográfico intencional ({levenshtein(ec, ep)} carácter(es) de diferencia)"
+    if len(ep) >= 5 and (_variacion(ec, ep) or _variacion(ec_dec, ep) or _variacion(ec_esq, ep_esq)):
+        dist = min(levenshtein(ec, ep), levenshtein(ec_dec, ep), levenshtein(ec_esq, ep_esq))
+        return f"error tipográfico intencional ({dist} carácter(es) de diferencia)"
+
     fichas = [f for f in re.split(r"[-_.]+", ec) if f]
-    if len(fichas) > 1:
-        for ficha in fichas:
-            if ficha == ep or re.sub(r"\d+", "", ficha) == ep:
+    fichas_dec = [f for f in re.split(r"[-_.]+", ec_dec) if f]
+    todas_fichas = set(fichas) | set(fichas_dec)
+
+    if len(todas_fichas) > 1:
+        for ficha in todas_fichas:
+            ficha_limpia = re.sub(r"\d+", "", ficha)
+            if ficha == ep or ficha_limpia == ep:
                 return "combina el nombre legítimo con otras palabras"
-            if esqueleto(ficha) == esqueleto(ep):
+            if esqueleto(ficha) == ep_esq or esqueleto(ficha_limpia) == ep_esq:
                 return "combina una imitación visual del nombre con otras palabras"
-            if len(ep) >= 5 and len(ficha) >= len(ep) and _variacion(ficha, ep):
+            if len(ep) >= 5 and len(ficha) >= len(ep) and (_variacion(ficha, ep) or _variacion(esqueleto(ficha), ep_esq)):
                 return "combina una variación del nombre con otras palabras"
-    if re.sub(r"\d+", "", ec) == ep:
+
+    if re.sub(r"\d+", "", ec) == ep or re.sub(r"\d+", "", ec_dec) == ep:
         return "agrega números al nombre legítimo"
-    if not estricto and len(ep) >= 6 and ep in ec:
+    # "googleros", "amazonas", "discordia" contienen una marca pero son palabras comunes: solo cuenta
+    # si lo que sobra es un señuelo (bcp-seguridad, googlelogin) o números
+    if not estricto and len(ep) >= 6 and any(_marca_con_senuelo(e, ep) for e in (ec, ec_dec)):
         return "contiene el nombre legítimo dentro de otro dominio"
     return None
 
@@ -197,16 +255,77 @@ def marcas_en_texto(texto_normalizado: str, es_remitente: bool = False) -> list[
     return encontradas
 
 
+# Palabras que un atacante pega al nombre de una marca (además de las de PALABRAS_CLAVE_DOMINIO)
+SENUELOS_MARCA = PALABRAS_CLAVE_DOMINIO | {
+    "segura", "seguro", "acceso", "online", "enlinea", "linea", "portal", "web", "app", "movil", "cliente",
+    "clientes", "pago", "pagos", "premio", "premios", "sorteo", "bono", "beneficio", "regalo", "reembolso",
+    "devolucion", "envio", "entrega", "paquete", "aduana", "tracking", "soporte", "ayuda", "help", "service",
+    "servicio", "servicios", "notificacion", "aviso", "alerta", "zona", "peru",
+}
+# Dominios de gobierno o fuerzas armadas: un atacante no puede registrarlos a su nombre
+SUFIJOS_NO_REGISTRABLES = (".gob.pe", ".mil.pe", ".gob.mx", ".gob.ar", ".gob.cl", ".gov.co", ".gov", ".mil")
+
+
+def _marca_con_senuelo(nombre: str, termino: str) -> bool:
+    """True si el nombre es el término de una marca pegado a una palabra señuelo o a números."""
+    if termino not in nombre or nombre == termino:
+        return False
+    resto = re.sub(r"[-_.]+", "", nombre.replace(termino, "", 1))
+    return resto.isdigit() or any(p in resto for p in SENUELOS_MARCA)
+
+
 def parecido_a_marca(host: str) -> tuple[str, str, str] | None:
     """Devuelve (marca, dominio_legítimo, técnica) si el host imita a una marca conocida."""
     if dominio_de_alguna_marca(host) or dominio_registrable(host) in CORREO_GRATUITO:
         return None
     reg = dominio_registrable(host)
+    if not reg or es_ip(reg) or reg.endswith(SUFIJOS_NO_REGISTRABLES):
+        return None
+
+    # 1. Comparación con los dominios oficiales completos de cada marca
     for nombre, datos in MARCAS.items():
         for legitimo in datos["dominios"]:
             tecnica = tecnica_parecido(reg, legitimo)
             if tecnica:
                 return nombre, legitimo, tecnica
+
+    # 2. Comparación con términos y marcas registradas (tokens como 'steam', 'roblox')
+    ec = etiqueta(reg)
+    ec_dec = decodificar_punycode(ec)
+    fichas_raw = [f for f in re.split(r"[-_.]+", ec) if f]
+    fichas_dec = [f for f in re.split(r"[-_.]+", ec_dec) if f]
+    todas_fichas = {f.lower() for f in (fichas_raw + fichas_dec)}
+
+    for nombre, datos in MARCAS.items():
+        if datos.get("solo_remitente"):
+            continue
+        terminos = datos.get("terminos")
+        if not terminos:
+            terminos = [p for p in datos["patrones"] if " " not in p and len(p) >= 4 and p not in CORREO_GRATUITO]
+
+        for termino in terminos:
+            t = termino.lower()
+            if len(t) < 3 or t in ("mail", "post", "host", "info"):
+                continue
+            t_esq = esqueleto(t)
+            legitimo_ref = datos["dominios"][0]
+
+            # A. El término exacto aparece como token combinado con otras palabras (ej. steam-verify-account)
+            if t in todas_fichas and len(todas_fichas) > 1:
+                return nombre, legitimo_ref, f"combina el nombre de la marca ({t}) con otras palabras"
+
+            # B. Una ficha imita visualmente (homógrafo) al término de la marca
+            for f in todas_fichas:
+                if len(f) >= 3 and esqueleto(f) == t_esq and f != t:
+                    return nombre, legitimo_ref, f"combina una imitación visual de la marca ({t}) con otras palabras"
+                if len(t) >= 5 and len(f) == len(t) and _variacion(f, t):
+                    return nombre, legitimo_ref, f"combina una variación de la marca ({t}) con otras palabras"
+
+            # C. El término de la marca está contenido en la etiqueta (al menos 5 letras)
+            #    solo si lo que sobra es un señuelo o números: "steamlogin" sí, "steamboat" no
+            if len(t) >= 5 and any(_marca_con_senuelo(e, t) for e in (ec, ec_dec)):
+                return nombre, legitimo_ref, f"contiene el nombre de la marca ({t}) dentro de otro dominio"
+
     return None
 
 

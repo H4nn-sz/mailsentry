@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("MAILSENTRY_IA_ASYNC", "0")
 
 from mailsentry.deteccion import analizar  # noqa: E402
 from mailsentry.deteccion.dominios import (  # noqa: E402

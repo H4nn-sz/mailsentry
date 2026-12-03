@@ -19,14 +19,17 @@ SUPLANTACION_INTERNA = {
     "PROPIO_RESPONDER_EXTERNO", "GRATUITO_CORPORATIVO", "RESPONDER_A_DISTINTO", "DOMINIO_SIMILAR_CONOCIDO",
 }
 ENLACES_RIESGOSOS = {
-    "URL_LISTA_NEGRA", "URL_SIMILAR_PROPIO", "URL_SIMILAR_MARCA", "ENLACE_ENGANOSO", "URL_MARCA_FUERA_DE_DOMINIO",
-    "URL_IP", "URL_PUNYCODE", "URL_ARROBA", "URL_HOSTING_GRATUITO", "URL_ACORTADA", "URL_TLD", "URL_DATOS",
-    "FORMULARIO_EXTERNO",
+    "URL_LISTA_NEGRA", "URL_SIMILAR_PROPIO", "URL_SIMILAR_MARCA", "URL_HOMOGRAFO_MARCA", "ENLACE_ENGANOSO",
+    "URL_MARCA_FUERA_DE_DOMINIO", "URL_IP", "URL_PUNYCODE", "URL_ARROBA", "URL_HOSTING_GRATUITO",
+    "URL_ACORTADA", "URL_TLD", "URL_DATOS", "FORMULARIO_EXTERNO", "URL_QR",
 }
 # Señales de enlace que por sí solas son comunes en publicidad legítima (acortadores, extensiones baratas):
 # cuentan para el puntaje, pero no bastan para activar los combos de credenciales o marca.
 ENLACES_FUERTES = ENLACES_RIESGOSOS - {"URL_ACORTADA", "URL_TLD"}
-SUPLANTACION_MARCA = {"MARCA_EN_NOMBRE", "DOMINIO_SIMILAR_MARCA", "URL_SIMILAR_MARCA", "URL_MARCA_FUERA_DE_DOMINIO"}
+SUPLANTACION_MARCA = {
+    "MARCA_EN_NOMBRE", "DOMINIO_SIMILAR_MARCA", "URL_SIMILAR_MARCA", "URL_HOMOGRAFO_MARCA",
+    "URL_MARCA_FUERA_DE_DOMINIO",
+}
 ADJUNTOS_PELIGROSOS = {
     "ADJ_EJECUTABLE", "ADJ_EJECUTABLE_OCULTO", "ADJ_DOBLE_EXTENSION", "ADJ_ZIP_CIFRADO", "ADJ_ZIP_PELIGROSO",
     "ADJ_MACROS", "ADJ_IMAGEN_DISCO", "ADJ_HTML", "ADJ_PDF_ACTIVO", "ADJ_RTLO",
@@ -43,7 +46,7 @@ def _sinergias(ind: list[Indicador]) -> list[Indicador]:
                                "Combina una identidad falsa o desviada con una solicitud de pago, cambio de cuenta o "
                                "favor urgente: patrón clásico de fraude del CEO.", 20, "critica",
                                {"bec": 0.6, "fraude_pagos": 0.4}))
-    if "KW_QR" in codigos and codigos & {"KW_CREDENCIALES", "KW_URGENCIA"}:
+    if ("KW_QR" in codigos or "URL_QR" in codigos) and (codigos & {"KW_CREDENCIALES", "KW_URGENCIA"} or codigos & ENLACES_FUERTES):
         extra.append(Indicador("COMBO_QR", "Código QR para iniciar sesión o reactivar la cuenta",
                                "El enlace va dentro de una imagen QR para que el celular lo abra fuera de los "
                                "filtros de la empresa (quishing).", 15, "alta", {"credenciales": 1.0}))
@@ -112,9 +115,11 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> Resultado:
         prob = ctx.modelo.predecir(texto_para_modelo(correo))  # type: ignore[union-attr]
         if prob is not None:
             puntaje = round(heuristico * (1 - ctx.peso_ml) + prob * 100 * ctx.peso_ml)
+            es_base = bool(getattr(ctx.modelo, "meta", {}).get("es_base"))
+            etiqueta_modelo = "modelo base Día 1" if es_base else "modelo entrenado con sus correos"
             indicadores.append(Indicador("IA_PROBABILIDAD", "Evaluación del modelo de IA",
-                                         f"El modelo entrenado con sus correos estima {prob:.0%} de probabilidad "
-                                         "de phishing.", 0, "info"))
+                                         f"El {etiqueta_modelo} estima {prob:.0%} de probabilidad de phishing.",
+                                         0, "info"))
 
     # Una señal crítica nunca puede quedar como legítima por efecto del promedio con la IA
     # (salvo remitentes que la empresa marcó como confiables y que pasaron la autenticación)

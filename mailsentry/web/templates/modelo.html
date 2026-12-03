@@ -20,6 +20,7 @@
     <h3>Estado del modelo</h3>
     {% if info %}
       <dl class="datos">
+        <dt>Tipo activo</dt><dd>{{ 'Modelo base inicial (Día 1 · ES/EN)' if info.es_base else 'Modelo personalizado de la empresa' }}{% if info.semantica_onnx %} <span class="etq">Embeddings ONNX</span>{% endif %}</dd>
         <dt>Entrenado</dt><dd>{{ info.entrenado_en.replace('T', ' ') }}</dd>
         <dt>Muestras</dt><dd>{{ info.muestras }} ({{ info.phishing }} phishing, {{ info.legitimos }} legítimos)</dd>
         <dt>Exactitud</dt><dd>{{ '%.1f' % (info.exactitud * 100) }}%</dd>
@@ -28,7 +29,7 @@
         <dt>Validación</dt><dd class="muted">validación cruzada en {{ info.pliegues }} partes</dd>
       </dl>
     {% else %}
-      <p class="sec">Todavía no hay un modelo entrenado. Mientras tanto, la detección se basa solo en las reglas.</p>
+      <p class="sec">Todavía no hay un modelo entrenado. El modelo base inicial se activará automáticamente al procesar el primer correo.</p>
     {% endif %}
   </section>
   <section class="tarjeta">
@@ -47,6 +48,54 @@
     {% endif %}
   </section>
 </div>
+<section class="tarjeta mt">
+  <h3>Componentes de IA en este equipo</h3>
+  {% if info and info.degradado %}
+  <p><span class="badge b-phishing"><span class="ico">!</span>Precisión reducida</span>
+    <span class="muted">El modelo se entrenó con la IA semántica, pero no está instalada. Descárguela abajo o reentrene.</span></p>
+  {% endif %}
+  <dl class="datos">
+    <dt>IA semántica</dt>
+    <dd>{% if semantica_lista %}<span class="badge b-legitimo"><span class="ico">✓</span>Instalada</span>
+        <span class="muted">entiende el significado del correo y detecta variantes de ataques ya confirmados</span>
+      {% elif descargando %}<span class="badge b-sospechoso"><span class="ico">…</span>Descargando</span>
+      {% elif not semantica_instalada %}<span class="muted">No disponible (falta la librería fastembed)</span>
+      {% else %}<span class="badge b-sospechoso"><span class="ico">!</span>No descargada</span>
+        {% if tiene_rol('admin') %}
+        <form method="post" action="{{ url_for('panel.descargar_semantica') }}" style="display:inline">{{ csrf_input() }}
+          <button class="btn btn-chico" type="submit">Descargar (220 MB)</button></form>
+        {% endif %}
+      {% endif %}</dd>
+    <dt>IA conversacional</dt>
+    <dd>{% if ia_local.disponible %}<span class="badge b-legitimo"><span class="ico">✓</span>Activa</span>
+        <span class="muted">{{ ia_local.modelo }} en Ollama: resúmenes automáticos y <a href="{{ url_for('panel.asistente') }}">asistente</a></span>
+      {% else %}<span class="muted">Apagada. El <a href="{{ url_for('panel.asistente') }}">asistente</a> responde con reglas;
+        instale Ollama para respuestas redactadas por IA.</span>{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="tarjeta mt">
+  <h3>Correos dudosos para revisar (Aprendizaje activo)</h3>
+  {% if dudosos %}
+    <p class="sec">Correos donde el modelo tiene mayor incertidumbre (probabilidad entre 35% y 65%). Confirmarlos mejora rápidamente la precisión.</p>
+    <div class="tabla-env"><table>
+      <thead><tr><th>Remitente</th><th>Asunto</th><th class="num">Probabilidad IA</th><th>Acción</th></tr></thead>
+      <tbody>
+      {% for c in dudosos %}
+        <tr>
+          <td>{{ c.remitente_email }}</td>
+          <td style="overflow-wrap:anywhere">{{ c.asunto or '(sin asunto)' }}</td>
+          <td class="num mono">{{ '%.0f' % (c.prob_ml * 100) }}%</td>
+          <td><a class="btn btn-chico" href="{{ url_for('panel.correo', correo_id=c.id) }}">Revisar</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="sec">No hay correos dudosos pendientes de revisión en este momento.</p>
+  {% endif %}
+</section>
+
 <section class="tarjeta mt">
   <h3>Cómo funciona</h3>
   <p class="sec">El modelo (regresión logística sobre palabras y fragmentos de texto) estima la probabilidad de phishing de cada

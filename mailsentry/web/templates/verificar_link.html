@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% from "_macros.html" import veredicto, nivel, csrf_input with context %}
+{% block titulo %}Protector · Enlaces, QR y Teléfonos{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Protector de Enlaces, QR y Teléfonos</h1>
+    <p>Verificación inmediata de seguridad para enlaces sospechosos, capturas de códigos QR y llamadas o mensajes internacionales.</p>
+  </div>
+</div>
+
+{# Barra de consultas recientes en esta sesión (Heurística 6: Reconocimiento antes que recuerdo) #}
+<div id="recientes-barra" class="recientes-barra oculto" aria-label="Consultas recientes">
+  <span class="recientes-titulo">Recientes:</span>
+  <div id="recientes-chips" style="display: inline-flex; flex-wrap: wrap; gap: 6px;"></div>
+</div>
+
+<div class="protector-grid">
+  <form id="form-protector" class="tarjeta" method="post" enctype="multipart/form-data">
+    {{ csrf_input() }}
+
+    <div class="campo">
+      <label for="url">
+        Enlace, texto sospechoso o número telefónico
+        <span class="badge-ayuda" title="Detecta automáticamente direcciones web (http/https), mensajes copiados de WhatsApp o números nacionales e internacionales (+1, +44, +234, etc.)." aria-label="Ayuda sobre formatos admitidos">?</span>
+      </label>
+      <input type="text" id="url" name="url" value="{{ texto_ingresado or '' }}" autocomplete="off"
+             placeholder="Ej: https://viabcp-banca.xyz o +1 (202) ... o 987654321">
+      <small class="muted">Pegue directamente el enlace, el número telefónico o el texto recibido por SMS/WhatsApp.</small>
+    </div>
+
+    <div class="campo">
+      <label for="archivo_qr">
+        Inspección de imagen con código QR (Anti-Quishing)
+        <span class="badge-ayuda" title="El Quishing es el uso de códigos QR maliciosos para redirigir a webs de phishing sin mostrar el enlace real." aria-label="Ayuda sobre códigos QR maliciosos">?</span>
+      </label>
+      <div id="dropzone-qr" class="dropzone-qr">
+        <input type="file" id="archivo_qr" name="archivo_qr" accept="image/*">
+        <div class="dropzone-icono-caja" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 14h3v3h-3zM20 14v3M14 20h7"/>
+          </svg>
+        </div>
+        <div class="dropzone-txt"><b>Haga clic para elegir archivo</b> o arrastre la imagen aquí</div>
+        <div class="dropzone-atajo">También puede presionar <kbd>Ctrl+V</kbd> para pegar una captura directamente</div>
+      </div>
+      <div id="qr-preview" class="dropzone-preview oculto">
+        <img src="" alt="Previsualización de código QR">
+        <div>
+          <b class="qr-nombre-archivo">Captura pegada</b>
+          <small class="muted" style="display: block;">Listo para analizar al presionar el botón.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-acciones">
+      <button class="btn btn-primario" type="submit">Inspeccionar y Proteger</button>
+      <button type="button" id="btn-limpiar" class="btn-limpiar">Limpiar (Esc)</button>
+    </div>
+  </form>
+
+  <section class="tarjeta protector-info-card">
+    <h3>Protección 360° para su empresa</h3>
+    <dl class="datos protector-capacidades">
+      <dt>Enlaces y Phishing</dt>
+      <dd>Compara con dominios oficiales peruanos e internacionales, detectando suplantaciones y homoglifos.</dd>
+
+      <dt>Códigos QR (Anti-Quishing)</dt>
+      <dd>Decodifica el contenido oculto en imágenes QR para verificar el destino real antes de que caiga un colaborador.</dd>
+
+      <dt>Llamadas y Smishing (Anti-Wangiri)</dt>
+      <dd>Identifica el país (+1, +44, +234), el operador y alerta contra llamadas fantasma de cobro satelital y estafas laborales de WhatsApp.</dd>
+    </dl>
+  </section>
+</div>
+
+{# ------------------ RESULTADO DE TELEFONÍA (JERARQUÍA PIRAMIDAL) ------------------ #}
+{% if resultado_tel %}
+<section class="resultado-seccion">
+  <div class="hero-veredicto {{ 'v-peligroso' if resultado_tel.veredicto == 'peligroso' else 'v-sospechoso' if resultado_tel.veredicto == 'sospechoso' else 'v-seguro' }}">
+    <div class="hero-icono-caja" aria-hidden="true">
+      {% if resultado_tel.veredicto == 'peligroso' %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      {% elif resultado_tel.veredicto == 'sospechoso' %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      {% else %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      {% endif %}
+    </div>
+    <div>
+      <div class="hero-titular">{{ resultado_tel.resumen }}</div>
+      <p class="hero-recomendacion"><b>Sugerencia:</b> {{ resultado_tel.recomendacion }}</p>
+
+      <div class="barra-riesgo-fondo">
+        <div class="barra-riesgo-progreso" style="width: {{ resultado_tel.puntaje }}%; background: {{ 'var(--critico)' if resultado_tel.puntaje >= 65 else 'var(--aviso)' if resultado_tel.puntaje >= 30 else 'var(--bien)' }};"></div>
+      </div>
+    </div>
+    <div class="hero-puntaje-caja">
+      <div class="hero-puntaje-num" style="color: {{ 'var(--critico)' if resultado_tel.puntaje >= 65 else 'var(--aviso)' if resultado_tel.puntaje >= 30 else 'var(--bien)' }};">
+        {{ resultado_tel.puntaje }}<span style="font-size: 16px; font-weight: 500;">/100</span>
+      </div>
+      <div class="hero-puntaje-label">Riesgo {{ resultado_tel.nivel }}</div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="resultado-meta-cabecera">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span class="pastilla" style="font-size: 13.5px; font-weight: 600;">
+          {% if resultado_tel.pais_codigo %}<span class="mono muted" style="font-size: 11px;">{{ resultado_tel.pais_codigo }}</span>{% endif %}
+          {{ resultado_tel.pais_nombre }}
+        </span>
+        <span class="pastilla">{{ resultado_tel.tipo_linea }}</span>
+        {% if resultado_tel.operador %}
+          <span class="pastilla" style="border-color: var(--calor); color: var(--calor);">{{ resultado_tel.operador }}</span>
+        {% endif %}
+      </div>
+      <div>
+        <code style="font-size: 14px; font-weight: 700;">{{ resultado_tel.formato_internacional or resultado_tel.numero_original }}</code>
+      </div>
+    </div>
+
+    <div class="resultado-prefijo-caja">
+      <b class="prefijo-titulo">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        ¿Por qué es importante este prefijo?
+      </b>
+      <p style="margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--texto);">{{ resultado_tel.explicacion_prefijo }}</p>
+    </div>
+  </div>
+
+  {% if resultado_tel.indicadores %}
+  <details class="acordeon-tecnico">
+    <summary>
+      <span class="acordeon-resumen-titulo">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Ver desglose técnico de la línea ({{ resultado_tel.indicadores | length }} señales evaluadas)
+      </span>
+      <span class="muted" style="font-size: 11px;">Clic para expandir</span>
+    </summary>
+    <div class="acordeon-contenido">
+      <div class="tabla-env">
+        <table>
+          <thead>
+            <tr>
+              <th>Factor de riesgo</th>
+              <th>Detalle técnico</th>
+              <th>Severidad</th>
+              <th class="num">Impacto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for i in resultado_tel.indicadores %}
+            <tr>
+              <td style="font-weight: 500;">{{ i.titulo }}</td>
+              <td class="sec" style="max-width: 480px;">{{ i.detalle }}</td>
+              <td><span class="etq">{{ i.severidad }}</span></td>
+              <td class="num" style="font-weight: 700; color: {{ 'var(--critico)' if i.puntos > 25 else 'var(--aviso)' if i.puntos > 0 else 'var(--bien)' }};">
+                {{ '%+d' % i.puntos if i.puntos != 0 else 'info' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ------------------ RESULTADO DE ENLACE / QR (JERARQUÍA PIRAMIDAL) ------------------ #}
+{% if resultado %}
+<section class="resultado-seccion">
+  {% set es_verificado_oficial = resultado.es_oficial or resultado.es_propio %}
+  <div class="hero-veredicto {{ 'v-peligroso' if resultado.veredicto == 'phishing' else 'v-sospechoso' if resultado.veredicto == 'sospechoso' else ('v-seguro' if es_verificado_oficial else 'v-neutro') }}">
+    <div class="hero-icono-caja" aria-hidden="true">
+      {% if resultado.veredicto == 'phishing' %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      {% elif resultado.veredicto == 'sospechoso' %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      {% elif es_verificado_oficial %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      {% else %}
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      {% endif %}
+    </div>
+    <div>
+      <div class="hero-titular">{{ resultado.resumen }}</div>
+      <p class="hero-recomendacion"><b>Recomendación de seguridad:</b> {{ resultado.recomendacion }}</p>
+
+      <div class="barra-riesgo-fondo">
+        <div class="barra-riesgo-progreso" style="width: {{ resultado.puntaje }}%; background: {{ 'var(--critico)' if resultado.puntaje >= 65 else 'var(--aviso)' if resultado.puntaje >= 35 else ('var(--bien)' if es_verificado_oficial else 'var(--texto-3)') }};"></div>
+      </div>
+    </div>
+    <div class="hero-puntaje-caja">
+      <div class="hero-puntaje-num" style="color: {{ 'var(--critico)' if resultado.puntaje >= 65 else 'var(--aviso)' if resultado.puntaje >= 35 else ('var(--bien)' if es_verificado_oficial else 'var(--texto-2)') }};">
+        {{ resultado.puntaje }}<span style="font-size: 16px; font-weight: 500;">/100</span>
+      </div>
+      <div class="hero-puntaje-label">
+        {% if resultado.veredicto == 'phishing' %}Riesgo Alto{% elif resultado.veredicto == 'sospechoso' %}Riesgo Medio{% elif es_verificado_oficial %}Verificado Oficial{% else %}Sin Indicadores{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="resultado-meta-cabecera">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        {{ veredicto(resultado.veredicto) }}
+        {{ nivel(resultado.nivel) }}
+        {% if resultado.origen_qr %}
+          <span class="pastilla">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/></svg>
+            Código QR
+          </span>
+        {% endif %}
+        {% if resultado.es_oficial and resultado.veredicto == 'legitimo' %}
+          <span class="pastilla" style="border-color: var(--bien); color: var(--bien);">Oficial Verificado</span>
+          {% if resultado.marca %}
+            <span class="pastilla" style="border-color: var(--bien); color: var(--bien);">Marca oficial: <b>{{ resultado.marca }}</b></span>
+          {% endif %}
+        {% else %}
+          {% if resultado.es_oficial %}
+            <span class="pastilla" style="border-color: var(--aviso); color: var(--aviso);">Dominio oficial con alerta</span>
+          {% endif %}
+          {% if resultado.marca and not resultado.es_oficial and resultado.veredicto != 'legitimo' %}
+            <span class="pastilla" style="border-color: var(--critico); color: var(--critico-texto);">Suplanta a: <b>{{ resultado.marca }}</b></span>
+          {% endif %}
+        {% endif %}
+      </div>
+      <div>
+        <span class="muted" style="font-size: 12px; margin-right: 6px;">Dominio real:</span>
+        <code style="font-size: 13.5px; font-weight: 600;">{{ resultado.dominio_registrable or resultado.host or 'Desconocido' }}</code>
+      </div>
+    </div>
+
+    <div class="grid g-2">
+      <div>
+        <span class="muted" style="font-size: 12px; display: block; margin-bottom: 4px;">Dirección completa analizada</span>
+        <code style="display: block; overflow-x: auto; white-space: nowrap; font-size: 13px; padding: 6px 10px;">{{ resultado.url_normalizada or resultado.url_original }}</code>
+      </div>
+      <div>
+        <span class="muted" style="font-size: 12px; display: block; margin-bottom: 4px;">Categoría de amenaza detectada</span>
+        <span style="font-size: 14px; font-weight: 500; text-transform: capitalize;">{{ resultado.categoria.replace('_', ' ') }}</span>
+      </div>
+    </div>
+  </div>
+
+  {% if resultado.indicadores %}
+  <details class="acordeon-tecnico">
+    <summary>
+      <span class="acordeon-resumen-titulo">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Ver desglose técnico de señales forenses ({{ resultado.indicadores | length }} factores evaluados)
+      </span>
+      <span class="muted" style="font-size: 11px;">Clic para expandir</span>
+    </summary>
+    <div class="acordeon-contenido">
+      <div class="tabla-env">
+        <table>
+          <thead>
+            <tr>
+              <th>Factor técnico</th>
+              <th>Detalle de la inspección</th>
+              <th>Severidad</th>
+              <th class="num">Puntos</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for i in resultado.indicadores %}
+            <tr>
+              <td style="font-weight: 500;">{{ i.titulo }}</td>
+              <td class="sec" style="max-width: 480px;">{{ i.detalle }}</td>
+              <td><span class="etq">{{ i.severidad }}</span></td>
+              <td class="num" style="font-weight: 700; color: {{ 'var(--critico)' if i.puntos > 25 else 'var(--aviso)' if i.puntos > 0 else 'var(--bien)' }};">
+                {{ '%+d' % i.puntos if i.puntos != 0 else 'info' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{# Heurística 10: Ayuda y documentación integrada para celular/PWA #}
+<details class="guia-celular">
+  <summary>
+    <span class="guia-celular-titulo">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      ¿Cómo verificar enlaces y llamadas sospechosas directo desde su celular?
+    </span>
+    <span class="muted" style="font-size: 11px;">Guía PWA</span>
+  </summary>
+  <div class="guia-celular-pasos">
+    <div class="guia-paso">
+      <b>1. Instalar la aplicación</b>
+      <p>Abra esta página en Chrome o Safari en su teléfono, toque el menú (o compartir) y seleccione <b>"Instalar aplicación"</b> o <i>"Agregar a inicio"</i>.</p>
+    </div>
+    <div class="guia-paso">
+      <b>2. Compartir desde WhatsApp o SMS</b>
+      <p>Cuando reciba un enlace o número dudoso, manténgalo presionado, presione <b>Compartir</b> y elija <b>MailSentry</b>.</p>
+    </div>
+    <div class="guia-paso">
+      <b>3. Resultado instantáneo</b>
+      <p>MailSentry se abrirá automáticamente analizando el país, la operadora y si el enlace o llamada representa una estafa.</p>
+    </div>
+  </div>
+</details>
+
+{% endblock %}

@@ -131,6 +131,19 @@ def _cargar_env(ruta: Path) -> None:
             os.environ.setdefault(clave.strip(), valor)
 
 
+def guardar_variable_env(nombre: str, valor: str, raiz: Path | None = None) -> None:
+    """Guarda (o borra, con valor vacío) una variable en el .env de la instalación y la aplica ya."""
+    ruta = (raiz or RAIZ) / ".env"
+    lineas = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []
+    lineas = [linea for linea in lineas if not re.match(rf"\s*{re.escape(nombre)}\s*=", linea)]
+    if valor:
+        lineas.append(f"{nombre}={valor}")
+        os.environ[nombre] = valor
+    else:
+        os.environ.pop(nombre, None)
+    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+
+
 def normalizar_url_bd(url: str) -> str:
     """Acepta la URL tal como la copia Supabase/Neon/Postgres y la adapta al driver psycopg 3."""
     url = url.strip()

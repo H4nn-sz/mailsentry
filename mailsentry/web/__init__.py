@@ -14,7 +14,7 @@ from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES, VEREDICTOS
 from ..util import a_local, desarmar_texto, desarmar_url, zona
 from .seguridad import NOMBRES_ROL, cfg, tiene_rol, token_csrf, verificar_csrf
 
-RUTAS_PUBLICAS = {"auth.login", "auth.configuracion_inicial", "static"}
+RUTAS_PUBLICAS = {"auth.login", "auth.configuracion_inicial", "static", "manifest", "service_worker"}
 
 
 def crear_app(config: Config) -> Flask:
@@ -28,6 +28,7 @@ def crear_app(config: Config) -> Flask:
         PERMANENT_SESSION_LIFETIME=timedelta(hours=10),
         JSON_AS_ASCII=False,
     )
+    app.config["MAX_QR_CONTENT_LENGTH"] = 5 * 1024 * 1024
     app.extensions["mailsentry"] = config
     tz = zona(config.zona_horaria)
 
@@ -38,6 +39,17 @@ def crear_app(config: Config) -> Flask:
     app.register_blueprint(bp_auth)
     app.register_blueprint(bp_panel)
     app.register_blueprint(bp_api)
+
+    @app.route("/manifest.json")
+    def manifest():
+        return app.send_static_file("manifest.json")
+
+    @app.route("/sw.js")
+    def service_worker():
+        resp = app.send_static_file("js/sw.js")
+        resp.headers["Content-Type"] = "application/javascript"
+        resp.headers["Service-Worker-Allowed"] = "/"
+        return resp
 
     @app.before_request
     def _antes():

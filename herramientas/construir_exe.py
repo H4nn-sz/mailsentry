@@ -1,4 +1,4 @@
-"""Construye el programa para Windows: dist/MailSentry/MailSentry.exe (carpeta lista para instalar).
+r"""Construye el programa para Windows: dist/MailSentry/MailSentry.exe (carpeta lista para instalar).
 
 Uso (desde la raíz del proyecto):
     .venv\Scripts\python.exe -m pip install pyinstaller pystray
@@ -29,6 +29,16 @@ def main() -> None:
         "--hidden-import", "psycopg_binary",
         "--hidden-import", "pystray._win32",
         "--collect-submodules", "mailsentry",
+        # Lectura de QR: pyzbar carga sus DLL (zbar, iconv) desde su propia carpeta
+        "--collect-binaries", "pyzbar",
+        # Números telefónicos: los metadatos de cada país van como archivos de datos
+        "--collect-data", "phonenumbers",
+        # IA semántica (fastembed + ONNX Runtime + tokenizers). El modelo (220 MB) no va en el instalador:
+        # se descarga la primera vez a %LOCALAPPDATA%\MailSentry\data\modelos_ia
+        "--collect-all", "fastembed",
+        "--collect-all", "onnxruntime",
+        "--collect-submodules", "tokenizers",
+        "--hidden-import", "sklearn.utils._typedefs",
         "--exclude-module", "tkinter",
         "--exclude-module", "matplotlib",
         "--distpath", str(RAIZ / "dist"), "--workpath", str(RAIZ / "build"),

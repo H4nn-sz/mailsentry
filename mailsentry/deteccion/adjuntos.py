@@ -122,4 +122,20 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> list[Indicador]:
             "ADJ_ZIP_CLAVE_EN_CORREO", "La contraseña del comprimido viene en el mismo correo",
             "Si la clave viaja junto al archivo, el cifrado no protege nada: solo sirve para que el "
             "antivirus no pueda revisarlo.", 20, "critica" if externo else "alta", MALWARE)
+
+    # Inteligencia externa sobre adjuntos por hash SHA-256 (VirusTotal)
+    intel = getattr(ctx, "intel", None)
+    if intel is not None and hasattr(intel, "archivo_malicioso"):
+        for adj in correo.adjuntos:
+            if adj.sha256:
+                try:
+                    det = intel.archivo_malicioso(adj.sha256)
+                    if det and det >= 2:
+                        vistos["INTEL_VIRUSTOTAL_ADJUNTO"] = Indicador(
+                            "INTEL_VIRUSTOTAL_ADJUNTO", f"Adjunto reportado en VirusTotal ({det} motores)",
+                            f"«{adj.nombre}» coincide con un archivo catalogado como malware en VirusTotal.",
+                            50, "critica", MALWARE
+                        )
+                except Exception:
+                    pass
     return list(vistos.values())

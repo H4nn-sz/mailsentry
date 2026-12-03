@@ -98,7 +98,7 @@ def abrir_ventana(url: str) -> None:
                 subprocess.Popen([str(exe), f"--app={url}", "--window-size=1360,860"], close_fds=True)
                 return
             except Exception:
-                break
+                continue
     webbrowser.open(url)
 
 

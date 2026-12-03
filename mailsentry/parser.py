@@ -272,6 +272,21 @@ def parsear(crudo: bytes) -> CorreoParseado:
         if url not in vistos:
             vistos.add(url)
             correo.enlaces.append(Enlace(url=url, origen="texto"))
+
+    # Búsqueda de códigos QR en imágenes adjuntas (anti-quishing)
+    for adj in correo.adjuntos:
+        nombre_l = adj.nombre.lower()
+        if adj.tipo_mime.startswith("image/") or nombre_l.endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")):
+            if adj.contenido:
+                try:
+                    from .deteccion.qr import extraer_urls_qr
+
+                    for u in extraer_urls_qr(adj.contenido):
+                        if u not in vistos:
+                            vistos.add(u)
+                            correo.enlaces.append(Enlace(url=u, texto="[Código QR]", origen="qr"))
+                except Exception:
+                    pass
     return correo
 
 

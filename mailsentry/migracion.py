@@ -103,8 +103,6 @@ def preparar_url(uri: str, clave: str = "") -> tuple[str, str]:
 
 def guardar_en_env(url: str, raiz) -> None:
     """Deja MAILSENTRY_DB_URL en el .env de la instalación (solo en este equipo, nunca en config.toml)."""
-    ruta = raiz / ".env"
-    lineas = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []
-    lineas = [linea for linea in lineas if "MAILSENTRY_DB_URL=" not in linea]
-    lineas.append(f"MAILSENTRY_DB_URL={url}")
-    ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    from .config import guardar_variable_env
+
+    guardar_variable_env("MAILSENTRY_DB_URL", url, raiz)

@@ -15,8 +15,9 @@ config.toml
 ventas/propuesta.toml
 ventas/propuestas/
 
-# Herramientas del editor
+# Herramientas del editor y de agentes de IA
 .claude/
+.agents/
 .vscode/
 .idea/
 

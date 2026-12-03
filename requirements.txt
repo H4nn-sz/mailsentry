@@ -4,8 +4,17 @@ waitress>=3.0
 tzdata>=2024.1
 # Driver de PostgreSQL (Supabase, Neon o un servidor propio)
 psycopg[binary]>=3.2
+# Cálculo vectorial (lo usa el motor de detección)
+numpy>=1.26
 # Importar la lista de personal desde Excel
 openpyxl>=3.1
+# Opcional: decodificación de códigos QR en imágenes (anti-quishing).
+Pillow>=10.0
+pyzbar>=0.1.9
+# Opcional: inspección de números telefónicos y prefijos internacionales (anti-wangiri).
+phonenumbers>=9.0
 # Opcional: capa de inteligencia artificial (aprende de las correcciones del analista).
 # Si no se instala, MailSentry funciona solo con el motor heurístico.
 scikit-learn>=1.5
+# Opcional: embeddings semánticos ONNX en CPU (Capa 1 y Memoria Vectorial).
+fastembed>=0.9.0

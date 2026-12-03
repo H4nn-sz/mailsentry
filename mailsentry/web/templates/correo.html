@@ -77,6 +77,28 @@
   </div>
 
   <div class="grid" style="align-content:start">
+    {% if c.resumen_ia %}
+    <section class="tarjeta">
+      <header><div><h2>Análisis asistido por IA</h2><p>Resumen generado automáticamente en segundo plano ({{ c.resumen_ia.modelo }})</p></div></header>
+      <dl class="datos">
+        <dt>Diagnóstico</dt><dd>{{ c.resumen_ia.resumen_ejecutivo }}</dd>
+        <dt>Táctica</dt><dd>{{ c.resumen_ia.tactica_ingenieria_social }}</dd>
+        <dt>Acciones</dt>
+        <dd>
+          <ol style="margin:0;padding-left:18px">
+            {% for paso in c.resumen_ia.acciones_inmediatas %}<li>{{ paso }}</li>{% endfor %}
+          </ol>
+        </dd>
+      </dl>
+    </section>
+    {% endif %}
+
+    <section class="tarjeta">
+      <header><div><h2>Pregunte al asistente</h2><p>Dudas sobre este correo, en lenguaje simple</p></div></header>
+      {% set correo_id = c.id %}
+      {% include "_asistente.html" %}
+    </section>
+
     <section class="tarjeta">
       <header><div><h2>¿Por qué este resultado?</h2><p>Señales encontradas, ordenadas por peso</p></div></header>
       {% for i in c.indicadores %}
