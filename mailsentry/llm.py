@@ -21,10 +21,12 @@ log = logging.getLogger(__name__)
 
 OLLAMA_URL_DEFECTO = "http://127.0.0.1:11434"
 
-# Dos modos, como "flash" y "pensamiento profundo":
-# - Rápido: modelo pequeño que responde directo (Qwen). Resúmenes automáticos y dudas del día a día.
-# - Profundo: modelo de razonamiento (DeepSeek-R1) que piensa antes de responder. Casos difíciles;
-#   en un equipo sin tarjeta gráfica puede tardar varios minutos.
+# Dos modos, los dos con un límite de tiempo (15 s por defecto, MAILSENTRY_IA_LIMITE):
+# - Rápido: respuesta corta y directa (Qwen3 Instruct). Resúmenes automáticos y dudas del día a día.
+# - Profundo: el mismo modelo arma un análisis estructurado (técnica, riesgo y pasos). En una PC sin
+#   tarjeta gráfica (~11 palabras/s) los modelos que «piensan» (DeepSeek-R1, Qwen3) tardan ~2 minutos,
+#   así que solo se usan si se piden con MAILSENTRY_LLM_PROFUNDO y el equipo es lo bastante rápido.
+LIMITE_DEFECTO = 15.0
 MODELOS_RAPIDOS = (
     # Qwen3 4B «Instruct-2507» (sin modo de pensamiento): ~8 s por respuesta en CPU, buen español
     "qwen3:4b-instruct",
@@ -38,8 +40,9 @@ MODELOS_RAPIDOS = (
     "qwen3:4b",
     "qwen2.5:7b-instruct",
 )
-# Probados con preguntas reales: qwen3:4b razonando (~2 min en CPU) acierta en todo; el DeepSeek-R1 7B
-# «Uncensored» de LM Studio aconsejó fotografiar la tarjeta de crédito. Solo se usa el DeepSeek oficial.
+# Modelos de razonamiento, para quien los active con tarjeta gráfica. Probados: qwen3:4b razonando
+# acierta pero tarda ~2 min en CPU; el DeepSeek-R1 7B «Uncensored» de LM Studio aconsejó fotografiar
+# la tarjeta de crédito. Solo se usa el DeepSeek oficial.
 MODELOS_PROFUNDOS = (
     "deepseek-r1:8b",
     "deepseek-r1:7b",
@@ -58,6 +61,14 @@ _cache: dict[str, tuple[float, list[str]]] = {}
 _lock = threading.Lock()
 # Cuántas consultas a la vez: el modelo usa toda la CPU y las demás esperarían igual
 _cupos = {"rapido": threading.BoundedSemaphore(2), "profundo": threading.BoundedSemaphore(1)}
+
+
+def limite_segundos() -> float:
+    """Tiempo máximo que el personal espera una respuesta de la IA en el asistente."""
+    try:
+        return max(3.0, float(os.environ.get("MAILSENTRY_IA_LIMITE") or LIMITE_DEFECTO))
+    except ValueError:
+        return LIMITE_DEFECTO
 
 
 def url_base() -> str:
@@ -114,7 +125,8 @@ def modelo_para(modo: str = "rapido", *, refrescar: bool = False) -> str | None:
     lista = instalados(refrescar=refrescar)
     if forzado:
         return forzado if forzado in lista else None
-    return elegir_modelo(lista, modo)
+    # Sin indicación, el profundo usa el modelo rápido con un análisis más completo (cabe en el límite)
+    return elegir_modelo(lista, "rapido")
 
 
 def modelo_activo(*, refrescar: bool = False) -> str | None:
@@ -133,10 +145,14 @@ def pedir_json(
     esquema: dict[str, Any],
     *,
     max_tokens: int = 300,
-    timeout: float = 120.0,
+    timeout: float | None = None,
     modelo: str | None = None,
+    cupo: str = "rapido",
 ) -> tuple[dict[str, Any], str] | None:
-    """Modo rápido: respuesta directa en JSON (objeto, modelo) o None si no hay IA disponible."""
+    """Respuesta directa en JSON (objeto, modelo) o None si no hay IA o no llegó a tiempo.
+
+    Con cupo="profundo" atiende una consulta a la vez y lanza Ocupado si ya hay otra en curso.
+    """
     modelo = modelo or modelo_activo()
     if not modelo:
         return None
@@ -146,11 +162,15 @@ def pedir_json(
         "format": esquema,
         "stream": False,
         "options": {"temperature": 0.2, "num_predict": max_tokens, "num_ctx": 3072},
-        "keep_alive": "30m",
+        "keep_alive": "60m",
     }
     if es_razonador(modelo):
         cuerpo["think"] = False  # solo los modelos de razonamiento aceptan este parámetro
-    if not _cupos["rapido"].acquire(timeout=30):
+    timeout = timeout or limite_segundos()
+    if cupo == "profundo":
+        if not _cupos["profundo"].acquire(blocking=False):
+            raise Ocupado()
+    elif not _cupos["rapido"].acquire(timeout=min(timeout, 30)):
         return None
     try:
         try:
@@ -166,10 +186,93 @@ def pedir_json(
         log.debug("IA local sin respuesta (%s): %s", modelo, error)
         return None
     finally:
-        _cupos["rapido"].release()
+        _cupos[cupo if cupo == "profundo" else "rapido"].release()
     if not isinstance(objeto, dict):
         return None
     return objeto, modelo
+
+
+_FIN_FRASE = re.compile(r"[.!?…](?=\s|$)|\n")
+
+
+_COLA_VACIA = re.compile(r"(?:\n\s*(?:\d+[.)]|[-•])?\s*|\n[^\n]*:\s*)+$")
+
+
+def _recortar(texto: str) -> str:
+    """Texto cortado por tiempo: se queda hasta la última frase o línea completa.
+
+    Quita lo que quedó colgando al final: un «3.» sin contenido o un título como «Qué hacer:».
+    """
+    finales = [m.end() for m in _FIN_FRASE.finditer(texto)]
+    if not finales:
+        return ""
+    texto = texto[: finales[-1]].rstrip()
+    anterior = None
+    while anterior != texto:
+        anterior = texto
+        texto = _COLA_VACIA.sub("", "\n" + texto)[1:].rstrip() if texto else texto
+    return texto.strip()
+
+
+def pedir_texto(
+    mensajes: list[dict[str, str]],
+    *,
+    max_tokens: int = 150,
+    limite: float | None = None,
+    modelo: str | None = None,
+    cupo: str = "rapido",
+) -> tuple[str, str, bool] | None:
+    """Respuesta en texto simple, recibida en partes y cortada al cumplirse el límite de tiempo.
+
+    Devuelve (texto, modelo, completa) o None. Sin esquema JSON: en CPU genera ~50 % más rápido.
+    Solo para modelos que no razonan (los que sí, pensarían en voz alta: usar pedir_json).
+    """
+    modelo = modelo or modelo_activo()
+    if not modelo:
+        return None
+    limite = limite or limite_segundos()
+    fin = time.monotonic() + limite
+    cuerpo = {
+        "model": modelo,
+        "messages": mensajes,
+        "stream": True,
+        "options": {"temperature": 0.2, "num_predict": max_tokens, "num_ctx": 3072},
+        "keep_alive": "60m",
+    }
+    if cupo == "profundo":
+        if not _cupos["profundo"].acquire(blocking=False):
+            raise Ocupado()
+    elif not _cupos["rapido"].acquire(timeout=min(limite, 30)):
+        return None
+    partes: list[str] = []
+    completa = False
+    try:
+        peticion = urllib.request.Request(
+            f"{url_base()}/api/chat", data=json.dumps(cuerpo).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "MailSentry/1.0"},
+        )
+        # Al cerrar la conexión antes de tiempo, Ollama deja de generar y libera la CPU
+        with urllib.request.urlopen(peticion, timeout=max(1.0, fin - time.monotonic())) as respuesta:
+            for linea in respuesta:
+                if not linea.strip():
+                    continue
+                trozo = json.loads(linea)
+                partes.append((trozo.get("message") or {}).get("content") or "")
+                if trozo.get("done"):
+                    completa = trozo.get("done_reason") != "length"
+                    break
+                if time.monotonic() >= fin:
+                    break
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as error:
+        log.debug("IA local sin respuesta (%s): %s", modelo, error)
+        if not partes:
+            return None
+    finally:
+        _cupos[cupo if cupo == "profundo" else "rapido"].release()
+    texto = _PENSAMIENTO.sub("", "".join(partes)).strip()
+    if not completa:
+        texto = _recortar(texto)
+    return (texto, modelo, completa) if texto else None
 
 
 _PENSAMIENTO = re.compile(r"<think>.*?</think>|^.*?</think>", re.DOTALL | re.IGNORECASE)
@@ -179,7 +282,7 @@ def pedir_razonado(
     mensajes: list[dict[str, str]],
     *,
     max_tokens: int = 1600,
-    timeout: float = 600.0,
+    timeout: float | None = None,
     modelo: str | None = None,
 ) -> tuple[str, str] | None:
     """Modo profundo: el modelo razona y luego responde. Devuelve (respuesta sin el razonamiento, modelo).
@@ -197,6 +300,7 @@ def pedir_razonado(
         "options": {"temperature": 0.3, "num_predict": max_tokens, "num_ctx": 4096},
         "keep_alive": "15m",
     }
+    timeout = timeout or limite_segundos()
     if not _cupos["profundo"].acquire(blocking=False):
         raise Ocupado()
     try:
@@ -215,6 +319,19 @@ def pedir_razonado(
         _cupos["profundo"].release()
     texto = _PENSAMIENTO.sub("", texto).strip()
     return (texto, modelo) if texto else None
+
+
+def precalentar() -> None:
+    """Carga el modelo en memoria al arrancar, sin bloquear: la primera pregunta no espera la carga (~3 s)."""
+    def _cargar() -> None:
+        modelo = modelo_activo(refrescar=True)
+        if modelo:
+            try:
+                _pedir("/api/chat", {"model": modelo, "messages": [], "keep_alive": "60m"}, 120.0)
+            except Exception as error:  # noqa: BLE001 - sin IA el panel funciona igual
+                log.debug("No se pudo precargar %s: %s", modelo, error)
+
+    threading.Thread(target=_cargar, name="precarga-ia", daemon=True).start()
 
 
 class Ocupado(Exception):

@@ -57,9 +57,20 @@ class TestAsistente(unittest.TestCase):
         self.assertEqual(mensajes[-1], {"role": "user", "content": "¿qué hago?"})
 
     def test_sin_ia_responde_con_reglas(self):
-        with mock.patch.object(llm, "pedir_json", return_value=None):
+        with mock.patch.object(llm, "modelo_para", return_value=None):
             r = asistente.responder("¿qué hago?", HECHOS_PHISHING)
         self.assertEqual(r.fuente, "reglas")
+        with mock.patch.object(llm, "modelo_para", return_value="qwen3-instruct-2507:4b"), \
+                mock.patch.object(llm, "pedir_texto", return_value=None):
+            r = asistente.responder("¿qué hago?", HECHOS_PHISHING)
+        self.assertEqual(r.fuente, "reglas")
+
+    def test_respuesta_cortada_por_tiempo_avisa(self):
+        with mock.patch.object(llm, "modelo_para", return_value="qwen3-instruct-2507:4b"), \
+                mock.patch.object(llm, "pedir_texto", return_value=("No abra el enlace.", "q", False)):
+            r = asistente.responder("¿qué hago?", HECHOS_PHISHING)
+        self.assertEqual(r.texto, "No abra el enlace.")
+        self.assertIn("15 segundos", r.avisos[0])
 
 
 class TestLLM(unittest.TestCase):
@@ -81,6 +92,32 @@ class TestLLM(unittest.TestCase):
         self.assertEqual(llm.elegir_modelo(instalados, "profundo"), "qwen3:4b")
         self.assertFalse(llm.es_razonador("qwen3:4b-instruct-2507-q4_K_M"))
         self.assertTrue(llm.es_razonador("deepseek-r1:7b"))
+
+    def test_profundo_sin_tarjeta_grafica_usa_el_modelo_rapido_con_analisis(self):
+        os.environ.pop("MAILSENTRY_LLM_PROFUNDO", None)
+        with mock.patch.object(llm, "instalados", return_value=["qwen3:4b", "qwen3-instruct-2507:4b"]):
+            self.assertEqual(llm.modelo_para("profundo"), "qwen3-instruct-2507:4b")
+            texto = "**Técnica:** Imita al BCP.\nRiesgo: Robo de la clave.\nQué hacer:\n1. Cambie su clave en viabcp.com"
+            with mock.patch.object(llm, "pedir_texto", return_value=(texto, "qwen3-instruct-2507:4b", True)) as pedir:
+                r = asistente.responder("ya hice clic", HECHOS_PHISHING, modo="profundo")
+        self.assertEqual(r.fuente, "ia")
+        self.assertTrue(r.texto.startswith("Técnica: Imita"))
+        self.assertEqual(pedir.call_args.kwargs["cupo"], "profundo")
+        self.assertIn("Técnica:", pedir.call_args.args[0][0]["content"])
+
+    def test_recorta_en_la_ultima_frase_completa(self):
+        self.assertEqual(llm._recortar("Cambie su clave. Avise a sis"), "Cambie su clave.")
+        self.assertEqual(llm._recortar("Técnica: imita\nRiesgo: rob"), "Técnica: imita")
+        self.assertEqual(llm._recortar("sin final"), "")
+        self.assertEqual(llm._recortar("Riesgo: robo.\n\nQué hacer:\n1. No abra.\n2. Avise.\n3."),
+                         "Riesgo: robo.\n\nQué hacer:\n1. No abra.\n2. Avise.")
+        self.assertEqual(llm._recortar("Riesgo: robo.\n\nQué hacer:\n1"), "Riesgo: robo.")
+
+    def test_limite_de_tiempo(self):
+        with mock.patch.dict(os.environ, {"MAILSENTRY_IA_LIMITE": "10"}):
+            self.assertEqual(llm.limite_segundos(), 10.0)
+        with mock.patch.dict(os.environ, {"MAILSENTRY_IA_LIMITE": "x"}):
+            self.assertEqual(llm.limite_segundos(), 15.0)
 
     def test_modo_profundo_quita_el_razonamiento(self):
         datos = {"message": {"content": "<think>pienso en voz alta...</think>\nNo abra el enlace."}}

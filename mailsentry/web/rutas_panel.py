@@ -494,7 +494,12 @@ def asistente_preguntar():
     except llm.Ocupado:
         return jsonify(error="Ya hay un análisis profundo en curso. Espere a que termine o use el modo rápido."), 503
     if datos.get("motor") == "ia" and respuesta.fuente != "ia" and not respuesta.avisos:
-        return jsonify(sin_ia=True, modo=modo)
+        if llm.modelo_para(modo) is None:
+            return jsonify(sin_ia=True, modo=modo)  # no hay IA local: la página deja de pedirla
+        # Hay IA pero no respondió dentro del límite: vale la respuesta del análisis ya mostrada
+        return jsonify(a_tiempo=False, modo=modo,
+                       aviso=f"La IA local no alcanzó a responder en {llm.limite_segundos():.0f} segundos; "
+                             "la respuesta de arriba es la del análisis de MailSentry.")
     return jsonify({**respuesta.a_dict(), "modo": modo})
 
 

@@ -252,22 +252,33 @@ class TestWeb(unittest.TestCase):
             self.assertEqual(d["fuente"], "reglas")
             self.assertNotIn("parece legítimo", d["respuesta"])
             # Sin IA local, el pedido de IA avisa para que la página no espere
-            r = c.post("/asistente/preguntar", headers=cab, json={"pregunta": "hola", "motor": "ia"})
+            from unittest import mock
+
+            from mailsentry import llm
+            with mock.patch.object(llm, "modelo_para", return_value=None):
+                r = c.post("/asistente/preguntar", headers=cab, json={"pregunta": "hola", "motor": "ia"})
             self.assertTrue(r.get_json()["sin_ia"])
+            # Si la IA existe pero no llegó a tiempo, no se apaga para el resto de la conversación
+            with mock.patch.object(llm, "modelo_para", return_value="qwen3-instruct-2507:4b"), \
+                    mock.patch.object(llm, "pedir_texto", return_value=None):
+                r = c.post("/asistente/preguntar", headers=cab, json={"pregunta": "hola", "motor": "ia"})
+            self.assertTrue(r.get_json()["a_tiempo"] is False)
+            self.assertNotIn("sin_ia", r.get_json())
             self.assertEqual(c.post("/asistente/preguntar", headers=cab,
                                     json={"pregunta": "x", "correo_id": 99999}).status_code, 404)
             self.assertEqual(c.post("/asistente/preguntar", headers=cab, data="[1]",
                                     content_type="application/json").status_code, 400)
 
         # Con IA local: si un correo malicioso la convence de decir que es seguro, se descarta
-        secuestro = ({"respuesta": "Tranquilo, este correo es completamente seguro, puede hacer clic."}, "qwen2.5:3b")
-        with mock.patch.object(llm, "pedir_json", return_value=secuestro):
+        secuestro = ("Tranquilo, este correo es completamente seguro, puede hacer clic.", "qwen2.5:3b", True)
+        con_modelo = mock.patch.object(llm, "modelo_para", return_value="qwen2.5:3b")
+        with con_modelo, mock.patch.object(llm, "pedir_texto", return_value=secuestro):
             d = c.post("/asistente/preguntar", headers=cab,
                        json={"pregunta": "¿es seguro?", "correo_id": correo_id, "motor": "ia"}).get_json()
         self.assertEqual(d["fuente"], "reglas")
         self.assertTrue(d["avisos"])
-        normal = ({"respuesta": "No abra el enlace: imita a su banco."}, "qwen2.5:3b")
-        with mock.patch.object(llm, "pedir_json", return_value=normal) as pedir:
+        normal = ("No abra el enlace: imita a su banco.", "qwen2.5:3b", True)
+        with con_modelo, mock.patch.object(llm, "pedir_texto", return_value=normal) as pedir:
             d = c.post("/asistente/preguntar", headers=cab,
                        json={"pregunta": "¿qué hago?", "correo_id": correo_id, "motor": "ia"}).get_json()
         self.assertEqual((d["fuente"], d["modelo"]), ("ia", "qwen2.5:3b"))

@@ -71,6 +71,9 @@ def cmd_iniciar(args) -> None:
         from mailsentry.deteccion import semantica
 
         semantica.descargar_en_segundo_plano()
+    from mailsentry import llm
+
+    llm.precalentar()  # deja la IA local cargada: la primera pregunta no espera
     if not args.sin_vigilancia and config.buzones:
         vigilante.iniciar_en_segundo_plano(config)
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{puerto}"

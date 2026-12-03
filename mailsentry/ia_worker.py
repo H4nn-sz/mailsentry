@@ -147,7 +147,8 @@ def generar_resumen_estructurado(
         veredicto=veredicto,
         indicadores=indicadores,
     )
-    respuesta = llm.pedir_json(mensajes, ESQUEMA_RESUMEN, max_tokens=320, modelo=modelo)
+    respuesta = llm.pedir_json(mensajes, ESQUEMA_RESUMEN, max_tokens=320, modelo=modelo,
+                               timeout=120.0)  # en segundo plano: nadie espera, no aplica el límite de 15 s
     if respuesta is None:
         return None
     objeto, modelo_usado = respuesta

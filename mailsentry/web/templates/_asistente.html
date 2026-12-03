@@ -20,10 +20,10 @@
   {% if ia and ia.disponible %}
   <div class="asis-modos" role="radiogroup" aria-label="Tipo de respuesta de la IA">
     <label class="asis-modo"><input type="radio" name="modo-{{ correo_id or 'general' }}" value="rapido" checked data-modo>
-      <span><b>Rápido</b> · {{ ia.modelo }} · segundos</span></label>
+      <span><b>Rápido</b> · {{ ia.modelo }} · respuesta corta, ~8 s</span></label>
     <label class="asis-modo {{ '' if ia.profundo else 'deshabilitado' }}">
       <input type="radio" name="modo-{{ correo_id or 'general' }}" value="profundo" data-modo {{ '' if ia.profundo else 'disabled' }}>
-      <span><b>Profundo</b> · {{ ia.profundo or 'instale deepseek-r1' }} · razona antes de responder, puede tardar minutos</span></label>
+      <span><b>Profundo</b> · {{ ia.profundo }} · técnica, riesgo y pasos, hasta 15 s</span></label>
   </div>
   {% endif %}
   <form class="asis-form" data-form autocomplete="off">

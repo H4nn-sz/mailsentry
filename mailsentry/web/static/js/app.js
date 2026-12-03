@@ -375,12 +375,17 @@
         if (sinIa) { historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta }); return; }
         var modo = modoElegido();
         var espera = agregar("asis-bot asis-ia asis-pensando", modo === "profundo"
-          ? "La IA está analizando a fondo (puede tardar varios minutos)"
+          ? "La IA está analizando a fondo (hasta 15 segundos)"
           : "La IA local está redactando una respuesta");
         return pedir(pregunta, "ia", modo).then(function (ia) {
           espera.remove();
           if (ia.sin_ia) {
             sinIa = true;
+            historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta });
+            return;
+          }
+          if (ia.a_tiempo === false) {
+            agregar("asis-bot asis-ia", ia.aviso, "IA local");
             historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta });
             return;
           }
