@@ -26,6 +26,10 @@ OLLAMA_URL_DEFECTO = "http://127.0.0.1:11434"
 # - Profundo: modelo de razonamiento (DeepSeek-R1) que piensa antes de responder. Casos difíciles;
 #   en un equipo sin tarjeta gráfica puede tardar varios minutos.
 MODELOS_RAPIDOS = (
+    # Qwen3 4B «Instruct-2507» (sin modo de pensamiento): ~8 s por respuesta en CPU, buen español
+    "qwen3:4b-instruct",
+    "qwen3:4b-instruct-2507-q4_K_M",
+    "qwen3-instruct-2507:4b",  # el mismo, importado desde un .gguf local
     "qwen2.5:3b-instruct",
     "qwen2.5:3b",
     "qwen2.5:1.5b-instruct",
@@ -34,6 +38,8 @@ MODELOS_RAPIDOS = (
     "qwen3:4b",
     "qwen2.5:7b-instruct",
 )
+# Probados con preguntas reales: qwen3:4b razonando (~2 min en CPU) acierta en todo; el DeepSeek-R1 7B
+# «Uncensored» de LM Studio aconsejó fotografiar la tarjeta de crédito. Solo se usa el DeepSeek oficial.
 MODELOS_PROFUNDOS = (
     "deepseek-r1:8b",
     "deepseek-r1:7b",
@@ -68,6 +74,12 @@ def _pedir(ruta: str, cuerpo: dict | None, timeout: float) -> dict:
         return json.loads(respuesta.read().decode("utf-8"))
 
 
+def es_razonador(nombre: str) -> bool:
+    """Modelos que piensan antes de responder. Qwen3 «Instruct-2507» no: responde directo."""
+    nombre = nombre.lower()
+    return any(r in nombre for r in RAZONADORES) and "instruct" not in nombre
+
+
 def _apto(nombre: str) -> bool:
     return not any(marca in nombre.lower() for marca in NO_AUTOMATICOS)
 
@@ -78,7 +90,7 @@ def elegir_modelo(instalados: list[str], modo: str = "rapido") -> str | None:
         if candidato in instalados:
             return candidato
     if modo == "profundo":
-        return next((n for n in sorted(instalados) if _apto(n) and any(r in n.lower() for r in RAZONADORES)), None)
+        return next((n for n in sorted(instalados) if _apto(n) and es_razonador(n)), None)
     return next((n for n in sorted(instalados) if _apto(n) and "deepseek-r1" not in n.lower()), None)
 
 
@@ -136,12 +148,18 @@ def pedir_json(
         "options": {"temperature": 0.2, "num_predict": max_tokens, "num_ctx": 3072},
         "keep_alive": "30m",
     }
-    if any(m in modelo.lower() for m in RAZONADORES):
+    if es_razonador(modelo):
         cuerpo["think"] = False  # solo los modelos de razonamiento aceptan este parámetro
     if not _cupos["rapido"].acquire(timeout=30):
         return None
     try:
-        datos = _pedir("/api/chat", cuerpo, timeout)
+        try:
+            datos = _pedir("/api/chat", cuerpo, timeout)
+        except urllib.error.HTTPError as error:
+            if error.code != 400 or "think" not in cuerpo:
+                raise
+            cuerpo.pop("think")
+            datos = _pedir("/api/chat", cuerpo, timeout)
         contenido = ((datos.get("message") or {}).get("content") or "").strip()
         objeto = json.loads(contenido)
     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as error:

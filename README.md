@@ -108,9 +108,10 @@ marcó así?», «¿puedo abrir el enlace?», «ya hice clic, ¿qué hago?», «
 - Responde al instante con el análisis de MailSentry, aunque no haya IA instalada.
 - Si [Ollama](https://ollama.com/download) está en marcha en el mismo equipo, además una IA local
   redacta la respuesta y genera un resumen de cada correo dudoso. Hay dos modos:
-  - **Rápido** (Qwen): responde directo en segundos. `ollama pull qwen2.5:3b-instruct` (o `qwen3:4b`).
-  - **Profundo** (DeepSeek-R1): razona antes de responder; en un equipo sin tarjeta gráfica tarda
-    uno o varios minutos y atiende una consulta a la vez. `ollama pull deepseek-r1:7b`.
+  - **Rápido** (Qwen3 Instruct): responde directo, unos 8 s en CPU. `ollama pull qwen3:4b-instruct`.
+  - **Profundo** (razonamiento): piensa antes de responder; en un equipo sin tarjeta gráfica tarda
+    uno o dos minutos y atiende una consulta a la vez. `ollama pull qwen3:4b` (o `deepseek-r1:7b`).
+    Las versiones «uncensored»/«abliterated» nunca se eligen solas: ignoran las reglas de seguridad.
   Para forzar un modelo: `MAILSENTRY_LLM_MODEL` (rápido) y `MAILSENTRY_LLM_PROFUNDO` (profundo). Los
   modelos *uncensored* nunca se eligen solos porque no respetan las reglas de seguridad.
 - Todo corre en el equipo de la empresa: el contenido de los correos no se envía a ningún servicio externo.

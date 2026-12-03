@@ -75,6 +75,13 @@ class TestLLM(unittest.TestCase):
         self.assertIsNone(llm.elegir_modelo(["sentry-advisor:latest", "qwen2.5:3b-instruct"], "profundo"))
         self.assertIsNone(llm.elegir_modelo(["deepseek-r1-uncensored:7b"], "profundo"))
 
+    def test_qwen3_instruct_es_rapido_y_qwen3_razona_en_profundo(self):
+        instalados = ["qwen3:4b", "qwen3-instruct-2507:4b", "sentry-advisor:latest"]
+        self.assertEqual(llm.elegir_modelo(instalados, "rapido"), "qwen3-instruct-2507:4b")
+        self.assertEqual(llm.elegir_modelo(instalados, "profundo"), "qwen3:4b")
+        self.assertFalse(llm.es_razonador("qwen3:4b-instruct-2507-q4_K_M"))
+        self.assertTrue(llm.es_razonador("deepseek-r1:7b"))
+
     def test_modo_profundo_quita_el_razonamiento(self):
         datos = {"message": {"content": "<think>pienso en voz alta...</think>\nNo abra el enlace."}}
         with mock.patch.object(llm, "_pedir", return_value=datos):
