@@ -48,10 +48,9 @@ def probar(correo: str, clave: str, servidor: str, puerto: int = 993) -> None:
 def guardar(correo: str, clave: str, servidor: str, raiz: Path = RAIZ, ruta_config: Path = RUTA_CONFIG) -> Buzon:
     """Escribe la contraseña en .env y el buzón en config.toml (o actualiza la contraseña si ya existía)."""
     variable = "MAILSENTRY_PASS_" + re.sub(r"[^A-Z0-9]+", "_", correo.upper()).strip("_")
-    env = raiz / ".env"
-    lineas = env.read_text(encoding="utf-8").splitlines() if env.exists() else []
-    lineas = [l for l in lineas if not l.startswith(variable + "=")] + [f"{variable}={clave}"]
-    env.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    from .config import guardar_variable_env
+
+    guardar_variable_env(variable[:64], clave, raiz)
 
     texto = ruta_config.read_text(encoding="utf-8") if ruta_config.exists() else ""
     if f'usuario = "{correo}"' not in texto:

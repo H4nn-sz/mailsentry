@@ -20,6 +20,15 @@ from tests import casos  # noqa: E402
 CLAVE_PRUEBA = "clave-de-prueba-1234"
 
 
+
+def _huella(uid: int) -> str:
+    """Huella de contraseña que exige la sesión (como si el usuario hubiera iniciado sesión)."""
+    from mailsentry.db import Usuario
+    from mailsentry.web.seguridad import huella_sesion
+
+    with db.sesion() as bd:
+        return huella_sesion(bd.get(Usuario, uid).password_hash)
+
 class TestWeb(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -130,6 +139,7 @@ class TestWeb(unittest.TestCase):
             uid = admin.id
         with c.session_transaction() as s:
             s["uid"] = uid
+            s["pwv"] = _huella(uid)
         token = self._csrf(c, "/buzones")
         tmp = Path(self.tmp.name)
         guardar_original = cb.guardar
@@ -162,6 +172,7 @@ class TestWeb(unittest.TestCase):
             uid = bd.query(Usuario).filter_by(rol="admin").first().id
         with c.session_transaction() as s:
             s["uid"] = uid
+            s["pwv"] = _huella(uid)
         token = self._csrf(c, "/buzones")
         # Una dirección sin https se rechaza; una local de n8n se acepta y se puede probar
         r = c.post("/alertas/guardar", data={"_csrf": token, "webhook_url": "ftp://x", "nivel": "alto"}, follow_redirects=True)
@@ -187,6 +198,7 @@ class TestWeb(unittest.TestCase):
             uid = bd.query(Usuario).filter_by(rol="admin").first().id
         with c.session_transaction() as s:
             s["uid"] = uid
+            s["pwv"] = _huella(uid)
         token = self._csrf(c, "/buzones")
         tmp = Path(self.tmp.name) / "bd"
         tmp.mkdir(exist_ok=True)
@@ -225,6 +237,7 @@ class TestWeb(unittest.TestCase):
             correo_id = correo.id
         with c.session_transaction() as s:
             s["uid"] = uid
+            s["pwv"] = _huella(uid)
         token = self._csrf(c, "/buzones")
         cab = {"X-CSRF-Token": token}
 

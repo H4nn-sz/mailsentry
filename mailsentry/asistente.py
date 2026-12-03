@@ -47,6 +47,13 @@ REGLAS OBLIGATORIAS:
 6. Si no sabes algo, dilo y sugiere consultar al área de sistemas.
 Devuelve JSON: {"respuesta": "..."}"""
 
+PROMPT_PROFUNDO = PROMPT_SISTEMA.replace(
+    'Devuelve JSON: {"respuesta": "..."}',
+    "Modo análisis profundo: razona paso a paso por dentro y luego responde en español, en texto simple "
+    "(sin JSON ni markdown), en hasta 10 frases: qué técnica usa el atacante, qué riesgo real hay para la "
+    "empresa y qué pasos concretos seguir.",
+).replace("2 a 6 frases cortas", "hasta 10 frases")
+
 # Frases que la IA no puede decir sobre un correo marcado como amenaza
 _DICE_SEGURO = re.compile(
     r"\b(?:es|parece|luce|resulta)\s+(?:totalmente\s+|completamente\s+|100%\s+)?(?:seguro|leg[ií]timo|confiable|real)\b"
@@ -232,7 +239,8 @@ def _respuesta_general(intencion: str) -> str:
 
 # ------------------------------------------------------------------ respuesta con IA local
 
-def _mensajes(pregunta: str, hechos: dict | None, historial: list[dict], extra: dict | None) -> list[dict]:
+def _mensajes(pregunta: str, hechos: dict | None, historial: list[dict], extra: dict | None,
+              sistema: str = PROMPT_SISTEMA) -> list[dict]:
     verificados = _publicos(hechos) if hechos else {}
     if extra:
         verificados["estadisticas_empresa"] = extra
@@ -245,7 +253,7 @@ def _mensajes(pregunta: str, hechos: dict | None, historial: list[dict], extra: 
             f"Extracto: {sanitizar_para_llm(hechos['_cuerpo'], 800)}\n"
             "</correo_no_confiable>"
         )
-    mensajes = [{"role": "system", "content": PROMPT_SISTEMA + "\n\n" + bloque}]
+    mensajes = [{"role": "system", "content": sistema + "\n\n" + bloque}]
     for turno in historial[-MAX_HISTORIAL:]:
         rol = "assistant" if turno.get("rol") == "asistente" else "user"
         mensajes.append({"role": rol, "content": sanitizar_para_llm(str(turno.get("texto", "")), 700)})
@@ -266,27 +274,37 @@ def contradice_veredicto(texto: str, hechos: dict | None) -> bool:
 
 
 def respuesta_ia(pregunta: str, hechos: dict | None, historial: list[dict] | None = None,
-                 extra: dict | None = None) -> Respuesta | None:
-    """Respuesta redactada por el modelo local (None si no está disponible o no pasa las defensas)."""
-    resultado = llm.pedir_json(_mensajes(pregunta, hechos, historial or [], extra), ESQUEMA_RESPUESTA,
-                               max_tokens=260)
-    if resultado is None:
-        return None
-    objeto, modelo = resultado
-    texto = str(objeto.get("respuesta") or "").strip()[:1500]
+                 extra: dict | None = None, modo: str = "rapido") -> Respuesta | None:
+    """Respuesta redactada por el modelo local (None si no está disponible o no pasa las defensas).
+
+    Lanza llm.Ocupado si se pide el modo profundo mientras ya hay otra consulta profunda en curso.
+    """
+    if modo == "profundo":
+        resultado = llm.pedir_razonado(_mensajes(pregunta, hechos, historial or [], extra, PROMPT_PROFUNDO))
+        if resultado is None:
+            return None
+        texto, modelo = resultado
+    else:
+        resultado = llm.pedir_json(_mensajes(pregunta, hechos, historial or [], extra), ESQUEMA_RESPUESTA,
+                                   max_tokens=260)
+        if resultado is None:
+            return None
+        objeto, modelo = resultado
+        texto = str(objeto.get("respuesta") or "")
+    texto = texto.strip()[:3000]
     if not texto:
         return None
     if contradice_veredicto(texto, hechos):
-        return Respuesta(respuesta_reglas(pregunta, hechos), "reglas", modelo,
+        return Respuesta(respuesta_reglas(pregunta, hechos, extra), "reglas", modelo,
                          ["La IA dio una respuesta que contradecía el análisis y se descartó por seguridad."])
     return Respuesta(texto, "ia", modelo)
 
 
 def responder(pregunta: str, hechos: dict | None, *, historial: list[dict] | None = None,
-              usar_ia: bool = True, extra: dict | None = None) -> Respuesta:
+              usar_ia: bool = True, extra: dict | None = None, modo: str = "rapido") -> Respuesta:
     pregunta = (pregunta or "").strip()[:MAX_PREGUNTA]
     if usar_ia:
-        r = respuesta_ia(pregunta, hechos, historial, extra)
+        r = respuesta_ia(pregunta, hechos, historial, extra, modo)
         if r is not None:
             return r
     return Respuesta(respuesta_reglas(pregunta, hechos, extra), "reglas")

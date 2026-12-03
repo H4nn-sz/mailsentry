@@ -17,6 +17,15 @@
       <button type="button" class="chip" data-sugerencia>¿Qué ataques recibimos este mes?</button>
     {% endif %}
   </div>
+  {% if ia and ia.disponible %}
+  <div class="asis-modos" role="radiogroup" aria-label="Tipo de respuesta de la IA">
+    <label class="asis-modo"><input type="radio" name="modo-{{ correo_id or 'general' }}" value="rapido" checked data-modo>
+      <span><b>Rápido</b> · {{ ia.modelo }} · segundos</span></label>
+    <label class="asis-modo {{ '' if ia.profundo else 'deshabilitado' }}">
+      <input type="radio" name="modo-{{ correo_id or 'general' }}" value="profundo" data-modo {{ '' if ia.profundo else 'disabled' }}>
+      <span><b>Profundo</b> · {{ ia.profundo or 'instale deepseek-r1' }} · razona antes de responder, puede tardar minutos</span></label>
+  </div>
+  {% endif %}
   <form class="asis-form" data-form autocomplete="off">
     <label class="oculto-accesible" for="asis-{{ correo_id or 'general' }}">Su pregunta</label>
     <input id="asis-{{ correo_id or 'general' }}" type="text" name="pregunta" maxlength="600" required
@@ -24,6 +33,5 @@
     <button class="btn btn-primario" type="submit">Preguntar</button>
   </form>
   <p class="muted asis-nota">Respuesta inmediata con el análisis de MailSentry{% if ia and ia.disponible %}; luego la IA
-    local ({{ ia.modelo }}) la redacta con más detalle en este equipo (puede tardar unos segundos){% endif %}. Nada sale a
-    internet.</p>
+    local la redacta en este equipo{% endif %}. Nada sale a internet.</p>
 </div>

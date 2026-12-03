@@ -177,5 +177,5 @@ window.Graficos = (function () {
     contenedor.innerHTML = filas.length ? html : '<div class="vacio">Sin datos en este periodo</div>';
   }
 
-  return { columnasApiladas: columnasApiladas, barras: barras, tabla: tabla, mostrar: mostrar, ocultar: ocultar };
+  return { columnasApiladas: columnasApiladas, barras: barras, tabla: tabla, mostrar: mostrar, ocultar: ocultar, escapar: escapar };
 })();

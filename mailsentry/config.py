@@ -19,8 +19,10 @@ if EMPAQUETADO:
     RAIZ.mkdir(parents=True, exist_ok=True)
     RECURSOS = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
 else:
-    RAIZ = Path(__file__).resolve().parent.parent
-    RECURSOS = RAIZ
+    RECURSOS = Path(__file__).resolve().parent.parent
+    # MAILSENTRY_HOME separa los datos de cada empresa (una carpeta por cliente) sin copiar el programa
+    RAIZ = Path(os.environ["MAILSENTRY_HOME"]).resolve() if os.environ.get("MAILSENTRY_HOME") else RECURSOS
+    RAIZ.mkdir(parents=True, exist_ok=True)
 DIR_DATOS = RAIZ / "data"
 RUTA_CONFIG = RAIZ / "config.toml"
 RUTA_CONFIG_EJEMPLO = RECURSOS / "config.example.toml"
@@ -133,6 +135,10 @@ def _cargar_env(ruta: Path) -> None:
 
 def guardar_variable_env(nombre: str, valor: str, raiz: Path | None = None) -> None:
     """Guarda (o borra, con valor vacío) una variable en el .env de la instalación y la aplica ya."""
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", nombre):
+        raise ValueError(f"Nombre de variable no válido: {nombre!r}")
+    if any(ord(c) < 32 or ord(c) == 127 for c in valor):
+        raise ValueError("El valor no puede tener saltos de línea ni caracteres de control.")
     ruta = (raiz or RAIZ) / ".env"
     lineas = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []
     lineas = [linea for linea in lineas if not re.match(rf"\s*{re.escape(nombre)}\s*=", linea)]
@@ -142,6 +148,15 @@ def guardar_variable_env(nombre: str, valor: str, raiz: Path | None = None) -> N
     else:
         os.environ.pop(nombre, None)
     ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    _solo_propietario(ruta)
+
+
+def _solo_propietario(ruta: Path) -> None:
+    """Archivos con secretos: solo los puede leer la cuenta que corre MailSentry (best effort en Windows)."""
+    try:
+        os.chmod(ruta, 0o600)
+    except OSError:
+        pass
 
 
 def normalizar_url_bd(url: str) -> str:
@@ -176,9 +191,12 @@ def _url_sqlite(url: str) -> str:
 def _clave_secreta() -> str:
     ruta = DIR_DATOS / ".secret_key"
     if ruta.exists():
-        return ruta.read_text(encoding="utf-8").strip()
-    clave = secrets.token_hex(32)
+        clave = ruta.read_text(encoding="utf-8").strip()
+        if len(clave) >= 32:
+            return clave
+    clave = secrets.token_hex(32)  # 256 bits; se rehace si el archivo estaba vacío o era débil
     ruta.write_text(clave, encoding="utf-8")
+    _solo_propietario(ruta)
     return clave
 
 
@@ -204,7 +222,7 @@ def cargar(ruta: Path | None = None) -> Config:
 
     nivel = str(ale.get("nivel_minimo", "alto")).lower()
     return Config(
-        empresa_nombre=emp.get("nombre", "Mi Empresa"),
+        empresa_nombre=emp.get("nombre") or "Mi empresa",
         dominios_propios=[d.strip().lower() for d in emp.get("dominios", []) if d.strip()],
         zona_horaria=emp.get("zona_horaria", "America/Lima"),
         ubicacion=tuple(emp.get("ubicacion", (-12.046, -77.043)))[:2],

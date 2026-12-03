@@ -14,6 +14,13 @@ log = logging.getLogger(__name__)
 
 
 def _enviar(url: str, cuerpo: dict) -> None:
+    import re
+
+    from .web.seguridad import direccion_publica
+
+    local = re.match(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?/", url) is not None
+    if not local and not (url.startswith("https://") and direccion_publica(url)):
+        raise ValueError("el webhook no apunta a un servidor público por https")
     peticion = urllib.request.Request(url, data=json.dumps(cuerpo).encode("utf-8"),
                                       headers={"Content-Type": "application/json"})
     urllib.request.urlopen(peticion, timeout=15).close()

@@ -346,8 +346,13 @@
       return div;
     };
 
-    var pedir = function (pregunta, motor) {
-      var cuerpo = { pregunta: pregunta, motor: motor, historial: historial.slice(-6) };
+    var modoElegido = function () {
+      var marcado = caja.querySelector("[data-modo]:checked");
+      return marcado ? marcado.value : "rapido";
+    };
+
+    var pedir = function (pregunta, motor, modo) {
+      var cuerpo = { pregunta: pregunta, motor: motor, modo: modo || "rapido", historial: historial.slice(-6) };
       if (caja.dataset.correo) cuerpo.correo_id = caja.dataset.correo;
       return fetch(caja.dataset.url, {
         method: "POST",
@@ -368,19 +373,27 @@
       pedir(pregunta, "reglas").then(function (d) {
         agregar("asis-bot", d.respuesta, "Análisis de MailSentry");
         if (sinIa) { historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta }); return; }
-        var espera = agregar("asis-bot asis-ia asis-pensando", "La IA local está redactando una respuesta");
-        return pedir(pregunta, "ia").then(function (ia) {
+        var modo = modoElegido();
+        var espera = agregar("asis-bot asis-ia asis-pensando", modo === "profundo"
+          ? "La IA está analizando a fondo (puede tardar varios minutos)"
+          : "La IA local está redactando una respuesta");
+        return pedir(pregunta, "ia", modo).then(function (ia) {
           espera.remove();
           if (ia.sin_ia) {
             sinIa = true;
             historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: d.respuesta });
             return;
           }
-          var nota = ia.fuente === "ia" ? "IA local · " + ia.modelo : "Revisado por seguridad";
+          var nota = ia.fuente === "ia"
+            ? (ia.modo === "profundo" ? "Análisis profundo · " : "IA rápida · ") + ia.modelo
+            : "Revisado por seguridad";
           if (ia.avisos && ia.avisos.length) nota += " · " + ia.avisos.join(" ");
           agregar("asis-bot asis-ia", ia.respuesta, nota);
           historial.push({ rol: "usuario", texto: pregunta }, { rol: "asistente", texto: ia.respuesta });
-        }).catch(function () { espera.remove(); });
+        }).catch(function (e) {
+          espera.remove();
+          agregar("asis-bot asis-ia", e.message, "IA local");
+        });
       }).catch(function (e) {
         agregar("asis-bot", "No se pudo responder: " + e.message);
       }).then(function () { boton.disabled = false; campo.focus(); });

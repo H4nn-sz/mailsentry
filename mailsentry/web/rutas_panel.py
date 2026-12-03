@@ -22,7 +22,7 @@ from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES
 from ..ingesta import imap, vigilante
 from ..util import a_local, ahora, desarmar_texto, zona
 from .rutas_auth import validar_password
-from .seguridad import ROLES, cfg, requiere_rol
+from .seguridad import ROLES, cfg, direccion_publica, limitador_asistente, requiere_rol
 
 bp = Blueprint("panel", __name__)
 POR_PAGINA = 50
@@ -189,6 +189,13 @@ def correos():
                            periodos=estadisticas.PERIODOS)
 
 
+def _celda_segura(valor):
+    """Evita la inyección de fórmulas: Excel ejecuta celdas que empiezan con = + - @ (asuntos de atacantes)."""
+    if isinstance(valor, str) and valor[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + valor
+    return valor
+
+
 @bp.get("/correos/exportar.csv")
 @requiere_rol("lector")
 def exportar_csv():
@@ -200,12 +207,12 @@ def exportar_csv():
                        "veredicto", "riesgo", "puntaje", "categoria", "marca_suplantada", "estado", "etiqueta"])
     with db.sesion() as s:
         for c in s.scalars(select(Correo).where(*condiciones).order_by(Correo.recibido_en.desc())):
-            escritor.writerow([
+            escritor.writerow([_celda_segura(v) for v in [
                 c.id, a_local(c.recibido_en, tz).strftime("%Y-%m-%d %H:%M"), c.buzon or "", c.remitente_nombre,
                 c.remitente_email, c.remitente_dominio, c.destinatario_principal, c.asunto, c.veredicto_efectivo,
                 NIVELES.get(c.nivel_riesgo, ""), c.puntaje, CATEGORIAS.get(c.categoria, ""), c.marca_suplantada or "",
                 ESTADOS.get(c.estado, c.estado), c.etiqueta or "",
-            ])
+            ]])
     nombre = f"mailsentry-correos-{ahora():%Y%m%d}.csv"
     return Response("﻿" + salida.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={nombre}"})
@@ -459,6 +466,8 @@ def asistente_preguntar():
     pregunta = str(datos.get("pregunta") or "").strip()
     if not pregunta:
         return jsonify(error="Escriba su pregunta."), 400
+    if datos.get("motor") != "ia" and not limitador_asistente.consumir(str(g.usuario.id)):
+        return jsonify(error="Hizo muchas preguntas seguidas. Espere unos minutos."), 429
     historial = [h for h in (datos.get("historial") or []) if isinstance(h, dict)][-asis.MAX_HISTORIAL:]
     correo_id = datos.get("correo_id")
     with db.sesion() as s:
@@ -476,10 +485,17 @@ def asistente_preguntar():
             registrar_evento(s, _usuario(), "consulta_asistente",
                              (f"Correo #{correo_id}: " if hechos else "") + pregunta[:150])
             s.commit()
-    respuesta = asis.responder(pregunta, hechos, historial=historial, usar_ia=datos.get("motor") == "ia", extra=extra)
+    from .. import llm
+
+    modo = "profundo" if datos.get("modo") == "profundo" else "rapido"
+    try:
+        respuesta = asis.responder(pregunta, hechos, historial=historial, usar_ia=datos.get("motor") == "ia",
+                                   extra=extra, modo=modo)
+    except llm.Ocupado:
+        return jsonify(error="Ya hay un análisis profundo en curso. Espere a que termine o use el modo rápido."), 503
     if datos.get("motor") == "ia" and respuesta.fuente != "ia" and not respuesta.avisos:
-        return jsonify(sin_ia=True)
-    return jsonify(respuesta.a_dict())
+        return jsonify(sin_ia=True, modo=modo)
+    return jsonify({**respuesta.a_dict(), "modo": modo})
 
 
 # ------------------------------------------------------------------ personal
@@ -730,9 +746,13 @@ def conectar_base_datos():
 def guardar_alertas():
     url = request.form.get("webhook_url", "").strip()
     nivel = request.form.get("nivel", "alto")
-    local = url.startswith(("http://localhost", "http://127.0.0.1"))
-    if url and not (url.startswith("https://") or local):
+    local = re.match(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?/", url) is not None
+    if url and (len(url) > 2000 or not (url.startswith("https://") or local)):
         flash("La dirección debe empezar con https:// (copie la «Production URL» del nodo Webhook de n8n).", "error")
+        return redirect(url_for("panel.buzones"))
+    if url and not local and not direccion_publica(url):
+        flash("La dirección no apunta a un servidor público de internet. Por seguridad no se permiten "
+              "direcciones de la red interna.", "error")
         return redirect(url_for("panel.buzones"))
     with db.sesion() as s:
         db.guardar_ajuste(s, "webhook_url", url)
@@ -932,6 +952,10 @@ def editar_usuario(usuario_id: int):
                 flash(error, "error")
                 return redirect(url_for("panel.usuarios"))
             u.password_hash = generate_password_hash(request.form["password"])
+            if u.id == g.usuario.id:  # las demás sesiones de esa cuenta se cierran; esta sigue
+                from .seguridad import huella_sesion
+
+                session["pwv"] = huella_sesion(u.password_hash)
         else:
             abort(400)
         registrar_evento(s, _usuario(), f"usuario_{accion}", u.usuario)

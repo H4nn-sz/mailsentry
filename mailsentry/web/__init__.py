@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import timedelta
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
@@ -12,7 +13,7 @@ from ..config import Config
 from ..db import Usuario
 from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES, VEREDICTOS
 from ..util import a_local, desarmar_texto, desarmar_url, zona
-from .seguridad import NOMBRES_ROL, cfg, tiene_rol, token_csrf, verificar_csrf
+from .seguridad import NOMBRES_ROL, cfg, huella_sesion, tiene_rol, token_csrf, verificar_csrf
 
 RUTAS_PUBLICAS = {"auth.login", "auth.configuracion_inicial", "static", "manifest", "service_worker"}
 
@@ -27,7 +28,12 @@ def crear_app(config: Config) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=10),
         JSON_AS_ASCII=False,
+        MAX_FORM_MEMORY_SIZE=2 * 1024 * 1024,
     )
+    # Detrás de HTTPS (proxy o túnel): la cookie de sesión nunca viaja sin cifrar
+    https = os.environ.get("MAILSENTRY_HTTPS") == "1"
+    if https:
+        app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_NAME="__Host-mailsentry")
     app.config["MAX_QR_CONTENT_LENGTH"] = 5 * 1024 * 1024
     app.extensions["mailsentry"] = config
     tz = zona(config.zona_horaria)
@@ -58,7 +64,8 @@ def crear_app(config: Config) -> Flask:
         if uid:
             with db.sesion() as s:
                 usuario = s.get(Usuario, uid)
-                if usuario and usuario.activo:
+                # La sesión vale mientras la cuenta siga activa y con la misma contraseña
+                if usuario and usuario.activo and session.get("pwv") == huella_sesion(usuario.password_hash):
                     g.usuario = usuario
                 else:
                     session.clear()
@@ -81,8 +88,18 @@ def crear_app(config: Config) -> Flask:
         respuesta.headers.setdefault("Referrer-Policy", "same-origin")
         respuesta.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'",
+            "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         )
+        respuesta.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        respuesta.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        respuesta.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        if https:
+            respuesta.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        # Las páginas con datos de la empresa no se guardan en la caché del navegador ni de un proxy
+        if request.endpoint not in ("static", "manifest", "service_worker"):
+            respuesta.headers.setdefault("Cache-Control", "no-store")
+        respuesta.headers.pop("Server", None)
         return respuesta
 
     @app.context_processor

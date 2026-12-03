@@ -107,8 +107,12 @@ marcó así?», «¿puedo abrir el enlace?», «ya hice clic, ¿qué hago?», «
 
 - Responde al instante con el análisis de MailSentry, aunque no haya IA instalada.
 - Si [Ollama](https://ollama.com/download) está en marcha en el mismo equipo, además una IA local
-  redacta la respuesta y genera un resumen de cada correo dudoso. Modelo recomendado:
-  `ollama pull qwen2.5:3b-instruct` (o `qwen3:4b`). Para elegir otro: variable `MAILSENTRY_LLM_MODEL`.
+  redacta la respuesta y genera un resumen de cada correo dudoso. Hay dos modos:
+  - **Rápido** (Qwen): responde directo en segundos. `ollama pull qwen2.5:3b-instruct` (o `qwen3:4b`).
+  - **Profundo** (DeepSeek-R1): razona antes de responder; en un equipo sin tarjeta gráfica tarda
+    uno o varios minutos y atiende una consulta a la vez. `ollama pull deepseek-r1:7b`.
+  Para forzar un modelo: `MAILSENTRY_LLM_MODEL` (rápido) y `MAILSENTRY_LLM_PROFUNDO` (profundo). Los
+  modelos *uncensored* nunca se eligen solos porque no respetan las reglas de seguridad.
 - Todo corre en el equipo de la empresa: el contenido de los correos no se envía a ningún servicio externo.
 - El correo se le entrega a la IA como datos no confiables, y si un correo malicioso la convence de
   decir «es seguro», esa respuesta se descarta y se muestra la del análisis.
@@ -202,11 +206,29 @@ python ventas/generar_propuesta.py "Comercial Ejemplo S.A.C." --contacto "Ana To
 
 ## Seguridad del propio programa
 
-- Usuarios con roles (lector, analista, administrador), contraseñas con hash, bloqueo tras 5
-  intentos fallidos, protección CSRF y bitácora de auditoría.
+- Usuarios con roles (lector, analista, administrador), contraseñas con hash y bitácora de auditoría.
+- Fuerza bruta: bloqueo por IP (5 fallos) y por cuenta (10 fallos, aunque cambie la IP); el token de la
+  API también se bloquea tras 20 intentos. No se puede averiguar qué usuarios existen por el tiempo de respuesta.
+- El primer administrador solo se crea desde el propio equipo: nadie en la red puede adueñarse de una
+  instalación recién abierta.
+- Cambiar una contraseña cierra las sesiones abiertas de esa cuenta en otros equipos.
+- Protección CSRF, cabeceras estrictas (CSP sin scripts en línea, sin marcos, sin caché de páginas con
+  datos), redirecciones solo internas tras el login y exportación CSV sin inyección de fórmulas.
+- Los secretos (.env) no aceptan saltos de línea (no se pueden inyectar variables) y los webhooks no
+  pueden apuntar a la red interna.
+- Con HTTPS, defina `MAILSENTRY_HTTPS=1`: cookie solo por HTTPS y HSTS.
 - El HTML de los correos nunca se muestra: solo texto plano con los enlaces desactivados (`hxxps://`).
 - Por defecto el panel solo es accesible desde la misma PC (`127.0.0.1`). Para abrirlo a la red use
   `host = "0.0.0.0"` **detrás de un proxy con HTTPS** (Caddy, IIS o Nginx).
+
+## Varias empresas en un mismo equipo
+
+Cada empresa puede tener su propia carpeta de datos (configuración, base, secretos) con
+`MAILSENTRY_HOME`. Una carpeta nueva empieza vacía, con el asistente para crear el administrador:
+
+```powershell
+$env:MAILSENTRY_HOME = "D:\clientes\empresa-x"; .venv\Scripts\python.exe main.py iniciar
+```
 
 ## Hoja de ruta hacia empresa mediana/grande
 

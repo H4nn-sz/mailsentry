@@ -8,6 +8,8 @@ psycopg[binary]>=3.2
 numpy>=1.26
 # Importar la lista de personal desde Excel
 openpyxl>=3.1
+# Lectura segura de XML (Excel): protege contra archivos XML maliciosos
+defusedxml>=0.7
 # Opcional: decodificación de códigos QR en imágenes (anti-quishing).
 Pillow>=10.0
 pyzbar>=0.1.9

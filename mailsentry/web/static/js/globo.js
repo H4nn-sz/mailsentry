@@ -258,9 +258,10 @@ window.Globo = (function () {
       lienzo.style.cursor = d ? "pointer" : "grab";
       if (d && window.Graficos) {
         var o = d.f.dato;
-        window.Graficos.mostrar("<b>" + o.pais + "</b>" + '<div class="fila"><span>Región</span><b>' + o.region +
-          '</b></div><div class="fila"><span>Amenazas</span><b>' + o.valor + '</b></div><div class="fila"><span>Phishing</span><b>' +
-          o.phishing + "</b></div>", ev.clientX, ev.clientY);
+        var esc = window.Graficos.escapar;
+        window.Graficos.mostrar("<b>" + esc(o.pais) + "</b>" + '<div class="fila"><span>Región</span><b>' + esc(o.region) +
+          '</b></div><div class="fila"><span>Amenazas</span><b>' + esc(o.valor) + '</b></div><div class="fila"><span>Phishing</span><b>' +
+          esc(o.phishing) + "</b></div>", ev.clientX, ev.clientY);
       } else if (window.Graficos) {
         window.Graficos.ocultar();
       }

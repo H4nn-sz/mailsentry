@@ -24,6 +24,15 @@ from mailsentry.telefonia import (
 from mailsentry.web import crear_app
 
 
+
+def _huella(uid: int) -> str:
+    """Huella de contraseña que exige la sesión (como si el usuario hubiera iniciado sesión)."""
+    from mailsentry.db import Usuario
+    from mailsentry.web.seguridad import huella_sesion
+
+    with db.sesion() as bd:
+        return huella_sesion(bd.get(Usuario, uid).password_hash)
+
 class TestTelefonia(unittest.TestCase):
     def test_bandera_emoji(self):
         self.assertEqual(bandera_emoji("PE"), "🇵🇪")
@@ -166,6 +175,7 @@ class TestTelefoniaWebYApi(unittest.TestCase):
         c = self.app.test_client()
         with c.session_transaction() as sess:
             sess["uid"] = self.usuario_id
+            sess["pwv"] = _huella(self.usuario_id)
         res = c.get("/verificar-link?text=+2348031234567")
         self.assertEqual(res.status_code, 200)
         cuerpo = res.get_data(as_text=True)

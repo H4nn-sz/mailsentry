@@ -5,10 +5,11 @@
 # ==============================================================
 
 [empresa]
-nombre = "Mi Empresa S.A.C."
+# Vacíos a propósito: se completan en el asistente de bienvenida del panel.
+nombre = ""
 # Dominios de correo propios. Se usan para detectar suplantación interna
 # y dominios parecidos al suyo (typosquatting), la base del fraude del CEO.
-dominios = ["miempresa.com.pe"]
+dominios = []
 zona_horaria = "America/Lima"
 # Latitud y longitud de la empresa: destino de los arcos en el globo del panel
 ubicacion = [-12.046, -77.043]

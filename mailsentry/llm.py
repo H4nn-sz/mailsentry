@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -19,21 +20,38 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 OLLAMA_URL_DEFECTO = "http://127.0.0.1:11434"
-# Modelos probados con MailSentry, en orden de preferencia (instrucciones en español, rápidos en CPU)
-MODELOS_PREFERIDOS = (
+
+# Dos modos, como "flash" y "pensamiento profundo":
+# - Rápido: modelo pequeño que responde directo (Qwen). Resúmenes automáticos y dudas del día a día.
+# - Profundo: modelo de razonamiento (DeepSeek-R1) que piensa antes de responder. Casos difíciles;
+#   en un equipo sin tarjeta gráfica puede tardar varios minutos.
+MODELOS_RAPIDOS = (
     "qwen2.5:3b-instruct",
     "qwen2.5:3b",
+    "qwen2.5:1.5b-instruct",
     "llama3.2:3b-instruct",
     "llama3.2:3b",
     "qwen3:4b",
     "qwen2.5:7b-instruct",
 )
-# Modelos que no se eligen solos: los de razonamiento largo son lentos en CPU y los "uncensored"
-# no respetan las reglas de seguridad. Se pueden usar igual nombrándolos en MAILSENTRY_LLM_MODEL.
-NO_AUTOMATICOS = ("embed", "uncensored", "deepseek-r1", "sentry-advisor")
+MODELOS_PROFUNDOS = (
+    "deepseek-r1:8b",
+    "deepseek-r1:7b",
+    "deepseek-r1:14b",
+    "deepseek-r1:1.5b",
+    "qwen3:8b",
+    "qwen3:4b",
+)
+MODELOS_PREFERIDOS = MODELOS_RAPIDOS  # compatibilidad
+# Nunca se eligen solos: los "uncensored" ignoran las reglas de seguridad (en la prueba, sentry-advisor
+# aconsejó «buscar información confidencial»). Se pueden forzar con las variables de entorno.
+NO_AUTOMATICOS = ("embed", "uncensored", "abliterated", "sentry-advisor")
+RAZONADORES = ("deepseek-r1", "qwen3")
 
-_cache_modelo: tuple[float, str | None] | None = None
+_cache: dict[str, tuple[float, list[str]]] = {}
 _lock = threading.Lock()
+# Cuántas consultas a la vez: el modelo usa toda la CPU y las demás esperarían igual
+_cupos = {"rapido": threading.BoundedSemaphore(2), "profundo": threading.BoundedSemaphore(1)}
 
 
 def url_base() -> str:
@@ -50,38 +68,52 @@ def _pedir(ruta: str, cuerpo: dict | None, timeout: float) -> dict:
         return json.loads(respuesta.read().decode("utf-8"))
 
 
-def elegir_modelo(instalados: list[str]) -> str | None:
-    for candidato in MODELOS_PREFERIDOS:
+def _apto(nombre: str) -> bool:
+    return not any(marca in nombre.lower() for marca in NO_AUTOMATICOS)
+
+
+def elegir_modelo(instalados: list[str], modo: str = "rapido") -> str | None:
+    preferidos = MODELOS_PROFUNDOS if modo == "profundo" else MODELOS_RAPIDOS
+    for candidato in preferidos:
         if candidato in instalados:
             return candidato
-    for nombre in sorted(instalados):
-        if not any(marca in nombre.lower() for marca in NO_AUTOMATICOS):
-            return nombre
-    return None
+    if modo == "profundo":
+        return next((n for n in sorted(instalados) if _apto(n) and any(r in n.lower() for r in RAZONADORES)), None)
+    return next((n for n in sorted(instalados) if _apto(n) and "deepseek-r1" not in n.lower()), None)
+
+
+def instalados(*, refrescar: bool = False) -> list[str]:
+    """Modelos de Ollama en este equipo ([] si no está en marcha). Se recuerda 60 segundos."""
+    with _lock:
+        en_cache = _cache.get("tags")
+        if not refrescar and en_cache and time.time() - en_cache[0] < 60:
+            return en_cache[1]
+        try:
+            nombres = [m.get("name", "") for m in _pedir("/api/tags", None, 2.0).get("models", [])]
+        except Exception:
+            nombres = []
+        _cache["tags"] = (time.time(), nombres)
+        return nombres
+
+
+def modelo_para(modo: str = "rapido", *, refrescar: bool = False) -> str | None:
+    variable = "MAILSENTRY_LLM_PROFUNDO" if modo == "profundo" else "MAILSENTRY_LLM_MODEL"
+    forzado = os.environ.get(variable, "").strip()
+    lista = instalados(refrescar=refrescar)
+    if forzado:
+        return forzado if forzado in lista else None
+    return elegir_modelo(lista, modo)
 
 
 def modelo_activo(*, refrescar: bool = False) -> str | None:
-    """Modelo a usar (None si Ollama no está en marcha o no hay modelos). Se recuerda 60 segundos."""
-    global _cache_modelo
-    elegido = os.environ.get("MAILSENTRY_LLM_MODEL", "").strip()
-    with _lock:
-        if not refrescar and _cache_modelo and time.time() - _cache_modelo[0] < 60:
-            return _cache_modelo[1]
-        try:
-            instalados = [m.get("name", "") for m in _pedir("/api/tags", None, 2.0).get("models", [])]
-        except Exception:
-            instalados = []
-        if elegido:
-            modelo = elegido if elegido in instalados else None
-        else:
-            modelo = elegir_modelo(instalados)
-        _cache_modelo = (time.time(), modelo)
-        return modelo
+    """Modelo del modo rápido (None si Ollama no está en marcha o no hay modelos)."""
+    return modelo_para("rapido", refrescar=refrescar)
 
 
 def estado(*, refrescar: bool = False) -> dict:
-    modelo = modelo_activo(refrescar=refrescar)
-    return {"disponible": modelo is not None, "modelo": modelo, "url": url_base()}
+    rapido = modelo_para("rapido", refrescar=refrescar)
+    profundo = modelo_para("profundo")
+    return {"disponible": rapido is not None, "modelo": rapido, "profundo": profundo, "url": url_base()}
 
 
 def pedir_json(
@@ -92,7 +124,7 @@ def pedir_json(
     timeout: float = 120.0,
     modelo: str | None = None,
 ) -> tuple[dict[str, Any], str] | None:
-    """Envía la conversación y devuelve (objeto JSON, modelo) o None si no hay IA disponible."""
+    """Modo rápido: respuesta directa en JSON (objeto, modelo) o None si no hay IA disponible."""
     modelo = modelo or modelo_activo()
     if not modelo:
         return None
@@ -104,8 +136,10 @@ def pedir_json(
         "options": {"temperature": 0.2, "num_predict": max_tokens, "num_ctx": 3072},
         "keep_alive": "30m",
     }
-    if any(m in modelo.lower() for m in ("qwen3", "deepseek-r1")):
+    if any(m in modelo.lower() for m in RAZONADORES):
         cuerpo["think"] = False  # solo los modelos de razonamiento aceptan este parámetro
+    if not _cupos["rapido"].acquire(timeout=30):
+        return None
     try:
         datos = _pedir("/api/chat", cuerpo, timeout)
         contenido = ((datos.get("message") or {}).get("content") or "").strip()
@@ -113,6 +147,57 @@ def pedir_json(
     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as error:
         log.debug("IA local sin respuesta (%s): %s", modelo, error)
         return None
+    finally:
+        _cupos["rapido"].release()
     if not isinstance(objeto, dict):
         return None
     return objeto, modelo
+
+
+_PENSAMIENTO = re.compile(r"<think>.*?</think>|^.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def pedir_razonado(
+    mensajes: list[dict[str, str]],
+    *,
+    max_tokens: int = 1600,
+    timeout: float = 600.0,
+    modelo: str | None = None,
+) -> tuple[str, str] | None:
+    """Modo profundo: el modelo razona y luego responde. Devuelve (respuesta sin el razonamiento, modelo).
+
+    None si no hay modelo de razonamiento o si ya hay otra consulta profunda en curso.
+    """
+    modelo = modelo or modelo_para("profundo")
+    if not modelo:
+        return None
+    cuerpo = {
+        "model": modelo,
+        "messages": mensajes,
+        "stream": False,
+        "think": True,
+        "options": {"temperature": 0.3, "num_predict": max_tokens, "num_ctx": 4096},
+        "keep_alive": "15m",
+    }
+    if not _cupos["profundo"].acquire(blocking=False):
+        raise Ocupado()
+    try:
+        try:
+            datos = _pedir("/api/chat", cuerpo, timeout)
+        except urllib.error.HTTPError as error:
+            if error.code != 400:
+                raise
+            cuerpo.pop("think")  # modelos sin soporte de "think": razonan en el texto, se limpia abajo
+            datos = _pedir("/api/chat", cuerpo, timeout)
+        texto = ((datos.get("message") or {}).get("content") or "").strip()
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as error:
+        log.debug("IA profunda sin respuesta (%s): %s", modelo, error)
+        return None
+    finally:
+        _cupos["profundo"].release()
+    texto = _PENSAMIENTO.sub("", texto).strip()
+    return (texto, modelo) if texto else None
+
+
+class Ocupado(Exception):
+    """Ya hay una consulta profunda en curso (usa toda la CPU)."""

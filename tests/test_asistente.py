@@ -68,6 +68,26 @@ class TestLLM(unittest.TestCase):
         self.assertIsNone(llm.elegir_modelo(["sentry-advisor:latest", "nomic-embed-text:latest"]))
         self.assertEqual(llm.elegir_modelo(["mistral:7b", "qwen2.5:3b-instruct"]), "qwen2.5:3b-instruct")
 
+    def test_modo_profundo_prefiere_deepseek_oficial_y_nunca_el_uncensored(self):
+        instalados = ["sentry-advisor:latest", "qwen2.5:3b-instruct", "deepseek-r1:7b"]
+        self.assertEqual(llm.elegir_modelo(instalados, "profundo"), "deepseek-r1:7b")
+        self.assertEqual(llm.elegir_modelo(instalados, "rapido"), "qwen2.5:3b-instruct")
+        self.assertIsNone(llm.elegir_modelo(["sentry-advisor:latest", "qwen2.5:3b-instruct"], "profundo"))
+        self.assertIsNone(llm.elegir_modelo(["deepseek-r1-uncensored:7b"], "profundo"))
+
+    def test_modo_profundo_quita_el_razonamiento(self):
+        datos = {"message": {"content": "<think>pienso en voz alta...</think>\nNo abra el enlace."}}
+        with mock.patch.object(llm, "_pedir", return_value=datos):
+            self.assertEqual(llm.pedir_razonado([], modelo="deepseek-r1:7b"), ("No abra el enlace.", "deepseek-r1:7b"))
+
+    def test_solo_un_analisis_profundo_a_la_vez(self):
+        self.assertTrue(llm._cupos["profundo"].acquire(blocking=False))
+        try:
+            with self.assertRaises(llm.Ocupado):
+                llm.pedir_razonado([], modelo="deepseek-r1:7b")
+        finally:
+            llm._cupos["profundo"].release()
+
 
 class TestVirusTotal(unittest.TestCase):
     def test_url_para_compartir_quita_datos_personales(self):

@@ -20,9 +20,8 @@ COLUMNAS = {  # nombre de columna normalizado -> campo
 }
 SI = {"si", "s", "x", "1", "true", "verdadero", "yes", "y"}
 RE_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-PLANTILLA = ("nombre,correo,cargo,area,directivo\n"
-             "Ana Torres,ana.torres@miempresa.com.pe,Gerente General,Gerencia,si\n"
-             "Luis Pérez,luis.perez@miempresa.com.pe,Contador,Finanzas,no\n")
+# Solo los títulos: la plantilla no trae personas de ejemplo que alguien pueda importar sin querer
+PLANTILLA = "nombre,correo,cargo,area,directivo\n"
 
 
 @dataclass
@@ -41,7 +40,17 @@ class ResultadoImportacion:
 
 
 def _filas_xlsx(datos: bytes) -> list[list[str]]:
+    import zipfile
+
     from openpyxl import load_workbook
+
+    # Un .xlsx es un ZIP: se rechaza si al descomprimirse ocuparía demasiado (bomba de descompresión)
+    try:
+        with zipfile.ZipFile(io.BytesIO(datos)) as z:
+            if sum(i.file_size for i in z.infolist()) > 50 * 1024 * 1024:
+                raise ValueError("El archivo de Excel es demasiado grande (máximo 50 MB descomprimido).")
+    except zipfile.BadZipFile as error:
+        raise ValueError("El archivo no es un Excel válido (.xlsx).") from error
 
     libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
     hoja = libro.worksheets[0]

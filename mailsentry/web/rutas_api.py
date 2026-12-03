@@ -14,7 +14,7 @@ from flask import Blueprint, abort, jsonify, request
 from .. import db, estadisticas, servicio
 from ..db import Correo
 from ..deteccion.modelos import CATEGORIAS
-from .seguridad import cfg
+from .seguridad import cfg, limitador_api
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -24,8 +24,12 @@ def _autenticar():
     token = cfg().api_token
     if not token:
         abort(404)
+    ip = request.remote_addr or "?"
+    if limitador_api.bloqueado(ip):
+        return jsonify(error="demasiados intentos, espere unos minutos"), 429
     enviado = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-    if not enviado or not hmac.compare_digest(enviado, token):
+    if not enviado or not hmac.compare_digest(enviado.encode(), token.encode()):
+        limitador_api.fallo(ip)
         abort(401)
 
 

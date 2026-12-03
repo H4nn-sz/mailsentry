@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
+import ipaddress
 import secrets
+import socket
+import threading
 import time
 from collections import defaultdict, deque
 from functools import wraps
@@ -67,11 +71,12 @@ def requiere_rol(minimo: str = "lector"):
 
 
 class LimitadorIntentos:
-    """Bloquea temporalmente una IP tras varios intentos de acceso fallidos."""
+    """Cuenta eventos por clave (IP, usuario) en una ventana de tiempo y bloquea al pasar el máximo."""
 
     def __init__(self, maximo: int = 5, ventana: int = 300) -> None:
         self.maximo, self.ventana = maximo, ventana
         self._fallos: dict[str, deque] = defaultdict(deque)
+        self._lock = threading.Lock()
 
     def _limpiar(self, clave: str) -> deque:
         fallos = self._fallos[clave]
@@ -80,13 +85,52 @@ class LimitadorIntentos:
         return fallos
 
     def bloqueado(self, clave: str) -> bool:
-        return len(self._limpiar(clave)) >= self.maximo
+        with self._lock:
+            bloqueado = len(self._limpiar(clave)) >= self.maximo
+            if not self._fallos[clave]:
+                self._fallos.pop(clave, None)  # no acumular claves vacías (memoria)
+            return bloqueado
 
     def fallo(self, clave: str) -> None:
-        self._limpiar(clave).append(time.time())
+        with self._lock:
+            self._limpiar(clave).append(time.time())
 
     def exito(self, clave: str) -> None:
-        self._fallos.pop(clave, None)
+        with self._lock:
+            self._fallos.pop(clave, None)
+
+    def consumir(self, clave: str) -> bool:
+        """Registra un uso; False si ya se alcanzó el máximo (para limitar consultas costosas)."""
+        with self._lock:
+            usos = self._limpiar(clave)
+            if len(usos) >= self.maximo:
+                return False
+            usos.append(time.time())
+            return True
 
 
-limitador = LimitadorIntentos()
+limitador = LimitadorIntentos()  # por IP: 5 fallos en 5 minutos
+limitador_usuario = LimitadorIntentos(maximo=10, ventana=900)  # por cuenta: frena ataques desde muchas IP
+limitador_api = LimitadorIntentos(maximo=20, ventana=300)  # tokens de API incorrectos por IP
+limitador_asistente = LimitadorIntentos(maximo=30, ventana=300)  # consultas al asistente por usuario
+
+
+def huella_sesion(password_hash: str) -> str:
+    """Cambia cuando cambia la contraseña: invalida las sesiones abiertas en otros equipos."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def direccion_publica(url: str) -> bool:
+    """True si la URL apunta a un servidor público (evita que el panel se use para atacar la red interna)."""
+    from urllib.parse import urlsplit
+
+    try:
+        host = urlsplit(url).hostname or ""
+        direcciones = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    except (OSError, ValueError, UnicodeError):
+        return False
+    for d in direcciones:
+        ip = ipaddress.ip_address(d.split("%", 1)[0])
+        if not ip.is_global or ip.is_multicast:
+            return False
+    return bool(direcciones)
