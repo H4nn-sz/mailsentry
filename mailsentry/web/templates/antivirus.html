@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_input with context %}
+{% block titulo %}Antivirus · Revisar archivos{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Revisar un archivo</h1>
+    <p>¿Le llegó un archivo por WhatsApp, en una USB o lo descargó de internet? Revíselo aquí antes de abrirlo.</p>
+  </div>
+</div>
+
+<div class="grid g-2">
+  <form class="tarjeta" method="post" enctype="multipart/form-data" data-revisar-archivo>
+    {{ csrf_input() }}
+    <div class="campo">
+      <label for="archivo">Archivo (hasta 32 MB)</label>
+      <input type="file" id="archivo" name="archivo" required>
+    </div>
+    <button class="btn btn-primario" type="submit" data-texto-espera="Revisando con todos los motores…">Revisar archivo</button>
+    <p class="muted" style="margin:12px 0 0;font-size:12.5px">El archivo no se abre ni se ejecuta y no se guarda: se
+      revisa una copia temporal que se borra al terminar. A los servicios externos solo se envía su huella (SHA-256),
+      nunca el archivo.</p>
+  </form>
+
+  <section class="tarjeta">
+    <h3>Motores de revisión</h3>
+    <ul class="motores">
+      <li>
+        <b>Microsoft Defender</b>
+        {% if not tiene_defender %}<span class="badge"><span class="ico">–</span>No disponible en este equipo</span>
+        {% elif defender and defender.activo and defender.tiempo_real %}<span class="badge b-legitimo"><span class="ico">✓</span>Activo</span>
+        {% elif defender %}<span class="badge b-sospechoso"><span class="ico">!</span>Protección en tiempo real apagada</span>
+        {% else %}<span class="badge b-legitimo"><span class="ico">✓</span>Disponible</span>{% endif %}
+        <small class="muted">El antivirus incluido en Windows, gratis.
+          {% if defender and defender.firmas_dias > 3 %}Sus firmas tienen {{ defender.firmas_dias }} días: actualice Windows.{% endif %}</small>
+      </li>
+      <li>
+        <b>MalwareBazaar (abuse.ch)</b>
+        {% if abuse %}<span class="badge b-legitimo"><span class="ico">✓</span>Conectado</span>
+        {% else %}<span class="badge"><span class="ico">–</span>Sin conectar</span>{% endif %}
+        <small class="muted">Base pública de muestras de malware reales.</small>
+      </li>
+      <li>
+        <b>VirusTotal</b>
+        {% if vt %}<span class="badge b-legitimo"><span class="ico">✓</span>Conectado</span>
+        {% else %}<span class="badge"><span class="ico">–</span>Sin conectar</span>{% endif %}
+        <small class="muted">Opinión de más de 70 antivirus.</small>
+      </li>
+      <li>
+        <b>Análisis de MailSentry</b>
+        <span class="badge b-legitimo"><span class="ico">✓</span>Siempre activo</span>
+        <small class="muted">Programas disfrazados, macros, comprimidos cifrados, PDF y HTML con código.</small>
+      </li>
+    </ul>
+    {% if tiene_rol('admin') and (not abuse or not vt) %}
+    <p class="muted" style="margin:10px 0 0;font-size:12.5px">Conecte los que faltan en
+      <a href="{{ url_for('panel.buzones') }}">Buzones → Inteligencia</a>.</p>
+    {% endif %}
+  </section>
+</div>
+
+{% if informe %}
+{% set clase = {'peligroso': 'b-phishing', 'sospechoso': 'b-sospechoso', 'sin_amenazas': 'b-legitimo'}[informe.veredicto] %}
+{% set icono = {'peligroso': '!', 'sospechoso': '?', 'sin_amenazas': '✓'}[informe.veredicto] %}
+<section class="tarjeta mt resultado-archivo">
+  <header>
+    <div>
+      <div class="etiqueta-hud">Resultado</div>
+      <h2 class="nombre-archivo">{{ informe.nombre }}</h2>
+      <p><span class="badge {{ clase }}"><span class="ico">{{ icono }}</span>{{ informe.resumen }}</span></p>
+    </div>
+  </header>
+  <p><b>Qué hacer:</b> {{ informe.recomendacion }}</p>
+  <dl class="datos">
+    <dt>Qué es en realidad</dt><dd>{{ informe.tipo_real }}</dd>
+    <dt>Tamaño</dt><dd>{{ '%.1f'|format(informe.tamano / 1024) }} KB</dd>
+    <dt>Huella SHA-256</dt><dd><code class="huella">{{ informe.sha256 }}</code></dd>
+  </dl>
+  <div class="tabla-env mt"><table>
+    <thead><tr><th>Motor</th><th>Resultado</th><th>Detalle</th></tr></thead>
+    <tbody>
+    {% for m in informe.motores %}
+      {% set c = {'amenaza': 'b-phishing', 'sospechoso': 'b-sospechoso', 'limpio': 'b-legitimo', 'desconocido': 'b-legitimo'}.get(m.estado, '') %}
+      {% set t = {'amenaza': 'Malware', 'sospechoso': 'Dudoso', 'limpio': 'Limpio', 'desconocido': 'Sin reportes',
+                  'no_disponible': 'No disponible', 'error': 'No respondió'}[m.estado] %}
+      <tr><td>{{ m.motor }}</td><td><span class="badge {{ c }}"><span class="ico">{{ '!' if m.estado == 'amenaza' else ('✓' if c == 'b-legitimo' else '–') }}</span>{{ t }}</span></td>
+        <td class="muted">{{ m.detalle }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if informe.indicadores %}
+  <h3 class="mt">Lo que encontró MailSentry</h3>
+  <ul class="lista-indicadores">
+    {% for i in informe.indicadores %}<li><b>{{ i.titulo }}</b> — {{ i.detalle }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -79,7 +80,11 @@ class TestConexion(unittest.TestCase):
                                      "2" * 8 + "-2222-2222-2222-" + "2" * 12, "secreto", raiz, raiz / "config.toml")
             self.assertEqual(buzon.conexion, "graph")
             self.assertIn('conexion = "graph"', (raiz / "config.toml").read_text(encoding="utf-8"))
-            self.assertIn("MAILSENTRY_GRAPH_ANA_EMPRESA_PE=secreto", (raiz / ".env").read_text(encoding="utf-8"))
+            from mailsentry.config import leer_variable_env
+
+            self.assertEqual(leer_variable_env("MAILSENTRY_GRAPH_ANA_EMPRESA_PE", raiz), "secreto")
+            if os.name == "nt":  # en Windows queda cifrado con DPAPI
+                self.assertNotIn("=secreto", (raiz / ".env").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import re
 import zipfile
 
@@ -20,9 +21,37 @@ from .datos import (
 )
 from .modelos import Indicador
 
+log = logging.getLogger(__name__)
 MALWARE = {"malware": 1.0}
 RE_CLAVE = re.compile(r"\b(?:clave|contrasena|password|pass|pwd|codigo)\b\s*[:=]?\s*\S+")
 RE_HTML_ACTIVO = re.compile(rb"<form|type=[\"']?password|atob\(|window\.location|document\.write\(|eval\(|fetch\(", re.I)
+
+
+# Firmas de los primeros bytes: dicen qué es el archivo de verdad, sin importar cómo se llame
+FIRMAS = (
+    (b"MZ", "programa de Windows (.exe/.dll)", True),
+    (b"\x7fELF", "programa de Linux", True),
+    (b"L\x00\x00\x00\x01\x14\x02\x00", "acceso directo de Windows (.lnk)", True),
+    (b"\xe4\x52\x5c\x7b\x8c\xd8\xa7\x4d", "cuaderno de OneNote (.one)", True),
+    (b"%PDF-", "documento PDF", False),
+    (b"\xd0\xcf\x11\xe0", "documento de Office antiguo (.doc/.xls)", False),
+    (b"PK\x03\x04", "comprimido ZIP o documento de Office moderno", False),
+    (b"Rar!", "comprimido RAR", False),
+    (b"7z\xbc\xaf\x27\x1c", "comprimido 7-Zip", False),
+    (b"\x89PNG", "imagen PNG", False),
+    (b"\xff\xd8\xff", "imagen JPG", False),
+    (b"GIF8", "imagen GIF", False),
+)
+
+
+def tipo_real(datos: bytes) -> tuple[str, bool]:
+    """(descripción, es_ejecutable) según el contenido; ("", False) si no se reconoce."""
+    for firma, descripcion, ejecutable in FIRMAS:
+        if datos.startswith(firma):
+            return descripcion, ejecutable
+    if len(datos) > 0x8006 and datos[0x8001:0x8006] == b"CD001":
+        return "imagen de disco ISO", True
+    return "", False
 
 
 def _extension(nombre: str) -> str:
@@ -71,9 +100,11 @@ def _analizar_adjunto(adj: Adjunto) -> list[Indicador]:
         ind.append(Indicador("ADJ_EJECUTABLE", "Adjunto ejecutable o script",
                              f"«{nombre}»: los archivos .{ext} pueden tomar el control del equipo.", 45, "critica",
                              MALWARE))
-    elif datos[:2] == b"MZ":
-        ind.append(Indicador("ADJ_EJECUTABLE_OCULTO", "Programa disfrazado de documento",
-                             f"«{nombre}» es en realidad un programa de Windows (cabecera MZ).", 45, "critica", MALWARE))
+    elif ext not in EXT_IMAGEN_DISCO:
+        descripcion, ejecutable = tipo_real(datos)
+        if ejecutable:
+            ind.append(Indicador("ADJ_EJECUTABLE_OCULTO", "Programa disfrazado de documento",
+                                 f"«{nombre}» es en realidad un {descripcion}.", 45, "critica", MALWARE))
     if ext in EXT_IMAGEN_DISCO:
         ind.append(Indicador("ADJ_IMAGEN_DISCO", "Imagen de disco adjunta",
                              f"«{nombre}»: los .{ext} se usan para saltarse las protecciones de Windows.", 30, "alta",
@@ -138,4 +169,22 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> list[Indicador]:
                         )
                 except Exception:
                     pass
+
+    # Antivirus: Microsoft Defender sobre el contenido y MalwareBazaar por la huella (ver antivirus.py)
+    antivirus = getattr(ctx, "antivirus", None)
+    if antivirus is not None:
+        for adj in correo.adjuntos[:10]:
+            if not adj.contenido or adj.tipo_mime == "message/rfc822":
+                continue
+            try:
+                hallazgos = antivirus.revisar(adj.contenido, adj.sha256)
+            except Exception as error:  # un motor caído no detiene el análisis del correo
+                log.warning("Antivirus no disponible para «%s»: %s", adj.nombre, error)
+                continue
+            for h in hallazgos:
+                if h.estado != "amenaza":
+                    continue
+                codigo = "AV_DEFENDER" if h.motor == "Microsoft Defender" else "INTEL_MALWAREBAZAAR"
+                vistos[codigo] = Indicador(codigo, f"{h.motor} detectó malware en un adjunto",
+                                           f"«{adj.nombre}»: {h.detalle}.", 60, "critica", MALWARE)
     return list(vistos.values())

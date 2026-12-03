@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from ..parser import CorreoParseado
+from ..util import desarmar_url
 from . import adjuntos, autenticacion, contenido, enlaces, remitente
 from .contexto import Contexto
 from .dominios import dominio_de_alguna_marca, dominio_registrable, host_de_url
@@ -33,6 +34,7 @@ SUPLANTACION_MARCA = {
 ADJUNTOS_PELIGROSOS = {
     "ADJ_EJECUTABLE", "ADJ_EJECUTABLE_OCULTO", "ADJ_DOBLE_EXTENSION", "ADJ_ZIP_CIFRADO", "ADJ_ZIP_PELIGROSO",
     "ADJ_MACROS", "ADJ_IMAGEN_DISCO", "ADJ_HTML", "ADJ_PDF_ACTIVO", "ADJ_RTLO",
+    "AV_DEFENDER", "INTEL_MALWAREBAZAAR", "INTEL_VIRUSTOTAL_ADJUNTO",
 }
 
 
@@ -78,15 +80,31 @@ def _inteligencia_externa(correo: CorreoParseado, ctx: Contexto) -> list[Indicad
         if (reg and reg not in dominios and not ctx.es_propio(reg) and not dominio_de_alguna_marca(reg)
                 and not es_plataforma_compartida(reg)):
             dominios.append(reg)
-    malos = []
-    for dominio in dominios[:4]:
-        detecciones = ctx.intel.dominio_malicioso(dominio)  # type: ignore[union-attr]
-        if detecciones and detecciones >= 2:
-            malos.append(f"{dominio} ({detecciones} motores)")
-    if not malos:
-        return []
-    return [Indicador("INTEL_VIRUSTOTAL", "Dominio reportado como malicioso en VirusTotal",
-                      "; ".join(malos), 40, "critica", {"credenciales": 0.5, "malware": 0.5})]
+    resultado = []
+    if ctx.intel is not None:
+        malos = []
+        for dominio in dominios[:4]:
+            detecciones = ctx.intel.dominio_malicioso(dominio)
+            if detecciones and detecciones >= 2:
+                malos.append(f"{dominio} ({detecciones} motores)")
+        if malos:
+            resultado.append(Indicador("INTEL_VIRUSTOTAL", "Dominio reportado como malicioso en VirusTotal",
+                                       "; ".join(malos), 40, "critica", {"credenciales": 0.5, "malware": 0.5}))
+    abuse = getattr(ctx.antivirus, "abuse", None)
+    if abuse is not None:
+        vistos = []
+        for enlace in correo.enlaces:
+            reg = dominio_registrable(host_de_url(enlace.url))
+            if (reg and not ctx.es_propio(reg) and not dominio_de_alguna_marca(reg) and enlace.url not in vistos):
+                vistos.append(enlace.url)
+        for url in vistos[:3]:
+            hallazgo = abuse.url(url)
+            if hallazgo is not None and hallazgo.estado == "amenaza":
+                resultado.append(Indicador("INTEL_URLHAUS", "Enlace que reparte malware (URLhaus)",
+                                           f"{hallazgo.detalle}: {desarmar_url(url)[:90]}", 55, "critica",
+                                           {"malware": 1.0}))
+                break
+    return resultado
 
 
 def _categoria(indicadores: list[Indicador]) -> str:
@@ -105,7 +123,8 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> Resultado:
     indicadores.extend(_sinergias(indicadores))
 
     preliminar = sum(i.puntos for i in indicadores)
-    if ctx.intel is not None and preliminar >= ctx.umbral_sospechoso // 2:
+    externa = ctx.intel is not None or getattr(ctx.antivirus, "abuse", None) is not None
+    if externa and preliminar >= ctx.umbral_sospechoso // 2:
         indicadores.extend(_inteligencia_externa(correo, ctx))
 
     heuristico = max(0, min(100, sum(i.puntos for i in indicadores)))

@@ -887,3 +887,11 @@ body.revelar .kpis > *:nth-child(5) { animation-delay: .32s; }
 .asis-modo:has(input:checked) { border-color: var(--calor); color: var(--texto); background: rgba(229, 103, 43, 0.10); }
 .asis-modo input { accent-color: var(--calor); margin: 0; }
 .asis-modo.deshabilitado { opacity: 0.5; cursor: not-allowed; }
+
+/* Antivirus: revisar archivos */
+.motores { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.motores li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+.motores li small { grid-column: 1 / -1; }
+.huella { font-size: 12px; word-break: break-all; }
+.nombre-archivo { word-break: break-all; }
+.lista-indicadores { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }

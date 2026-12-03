@@ -49,6 +49,14 @@ def cliente_virustotal(config: Config) -> VirusTotal | None:
     return _virustotal[clave]
 
 
+def antivirus_de(config: Config):
+    """Defender (si está en el equipo) + MalwareBazaar (si la empresa conectó su Auth-Key de abuse.ch)."""
+    from .antivirus import Antivirus, cliente_abuse
+
+    av = Antivirus(defender=config.defender, abuse=cliente_abuse(config.abuse_key))
+    return av if av.defender or av.abuse is not None else None
+
+
 def construir_contexto(s: Session, config: Config) -> Contexto:
     propios = set(config.dominios_propios)
     permitidos, bloqueados = set(), set()
@@ -74,6 +82,7 @@ def construir_contexto(s: Session, config: Config) -> Contexto:
         feeds=cargar_feeds(),
         modelo=modelo_cacheado(config.ruta_modelo) if config.peso_ml > 0 else None,
         intel=cliente_virustotal(config),
+        antivirus=antivirus_de(config),
         umbral_sospechoso=config.umbral_sospechoso,
         umbral_phishing=config.umbral_phishing,
         umbral_critico=config.umbral_critico,

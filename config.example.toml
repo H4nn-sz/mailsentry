@@ -47,8 +47,14 @@ nivel_minimo = "alto"         # bajo | medio | alto | critico
 [inteligencia]
 # Nombre de la variable de entorno que contiene la API key de VirusTotal (opcional).
 virustotal_api_key_env = "VT_API_KEY"
+# Variable con la Auth-Key de abuse.ch (MalwareBazaar y URLhaus). Se conecta desde Buzones.
+abusech_auth_key_env = "ABUSECH_AUTH_KEY"
 # Listas públicas de URLs de phishing. Se descargan con: python main.py actualizar-feeds
 feeds = ["https://openphish.com/feed.txt"]
+
+[antivirus]
+# Revisar cada adjunto con Microsoft Defender (incluido en Windows). Se ignora si el equipo no lo tiene.
+defender = true
 
 [api]
 # Variable de entorno con el token para la API REST (/api/v1/...). Vacío = API desactivada.

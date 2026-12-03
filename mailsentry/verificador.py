@@ -415,6 +415,17 @@ def verificar_enlace(
         except Exception:
             pass
 
+    # 6. URLhaus (abuse.ch): enlaces que reparten malware
+    abuse = getattr(ctx.antivirus, "abuse", None)
+    if abuse is not None and host and not es_oficial:
+        hallazgo = abuse.url(url)
+        if hallazgo is not None and hallazgo.estado == "amenaza":
+            indicadores.append(Indicador(
+                "INTEL_URLHAUS", "Enlace que reparte malware (URLhaus)",
+                f"{hallazgo.detalle}. Fuente: base pública URLhaus de abuse.ch.",
+                55, "critica", {"malware": 1.0}
+            ))
+
     # Cálculo del puntaje final
     puntos_totales = sum(i.puntos for i in indicadores)
     tiene_critica = any(i.severidad == "critica" and i.puntos > 0 for i in indicadores)

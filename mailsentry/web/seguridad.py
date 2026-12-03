@@ -115,6 +115,8 @@ limitador_api = LimitadorIntentos(maximo=20, ventana=300)  # tokens de API incor
 limitador_asistente = LimitadorIntentos(maximo=30, ventana=300)  # consultas al asistente por usuario
 # Conectar buzones: cada intento prueba una contraseña contra un servidor externo (Google, hosting, Microsoft)
 limitador_buzones = LimitadorIntentos(maximo=8, ventana=600)
+# Revisar archivos: cada uno ocupa a Defender y gasta cuota de VirusTotal/abuse.ch
+limitador_archivos = LimitadorIntentos(maximo=20, ventana=600)
 
 
 def huella_sesion(password_hash: str) -> str:

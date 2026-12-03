@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import sys
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("MAILSENTRY_IA_ASYNC", "0")
 
 from mailsentry import db  # noqa: E402
-from mailsentry.config import Config  # noqa: E402
+from mailsentry.config import Config, leer_variable_env  # noqa: E402
 from mailsentry.web import crear_app  # noqa: E402
 from tests import casos  # noqa: E402
 
@@ -161,7 +162,9 @@ class TestWeb(unittest.TestCase):
         html = r.get_data(as_text=True)
         self.assertIn("prueba@gmail.com conectado", html)
         self.assertIn("imap.gmail.com", html)
-        self.assertIn("MAILSENTRY_PASS_PRUEBA_GMAIL_COM=abcdefghijklmnop", (tmp / ".env").read_text(encoding="utf-8"))
+        self.assertEqual(leer_variable_env("MAILSENTRY_PASS_PRUEBA_GMAIL_COM", tmp), "abcdefghijklmnop")
+        if os.name == "nt":  # la contraseña no queda legible en el disco
+            self.assertNotIn("abcdefghijklmnop", (tmp / ".env").read_text(encoding="utf-8"))
         self.assertIn('password_env = "MAILSENTRY_PASS_PRUEBA_GMAIL_COM"', (tmp / "config.toml").read_text(encoding="utf-8"))
         # El formulario reconoce el proveedor sin enviar la contraseña
         d = c.get("/buzones/detectar?correo=ana@gmail.com").get_json()
@@ -227,8 +230,8 @@ class TestWeb(unittest.TestCase):
             self.assertIn("Base de datos conectada", html)
             self.assertNotIn("secreta123", html)
             copiar.assert_called_once()
-            env = (tmp / ".env").read_text(encoding="utf-8")
-            self.assertIn("MAILSENTRY_DB_URL=postgresql+psycopg://postgres.abc:secreta123@", env)
+            env = leer_variable_env("MAILSENTRY_DB_URL", tmp)
+            self.assertIn("postgresql+psycopg://postgres.abc:secreta123@", env)
             self.assertIn("sslmode=require", env)
 
     def test_zz_asistente_y_virustotal_desde_el_panel(self):
@@ -312,10 +315,39 @@ class TestWeb(unittest.TestCase):
             html = r.get_data(as_text=True)
             self.assertIn("Conectado", html)
             self.assertNotIn(clave, html)
-            self.assertIn(f"VT_API_KEY={clave}", (tmp / ".env").read_text(encoding="utf-8"))
+            self.assertEqual(leer_variable_env("VT_API_KEY", tmp), clave)
             c.post("/virustotal/quitar", data={"_csrf": token})
             self.assertNotIn("VT_API_KEY", (tmp / ".env").read_text(encoding="utf-8"))
             self.assertNotIn("VT_API_KEY", os.environ)
+
+            # abuse.ch: la clave se guarda cifrada y nunca vuelve al navegador completa
+            from mailsentry.antivirus import AbuseCh
+
+            clave_abuse = "Ab12" * 12
+            with mock.patch.object(AbuseCh, "probar", return_value=(True, "abuse.ch conectado.")):
+                r = c.post("/abusech/conectar", data={"_csrf": token, "clave": clave_abuse}, follow_redirects=True)
+            html = r.get_data(as_text=True)
+            self.assertIn("abuse.ch conectado", html)
+            self.assertNotIn(clave_abuse, html)
+            self.assertNotIn(clave_abuse[:-4], html)
+            self.assertEqual(leer_variable_env("ABUSECH_AUTH_KEY", tmp), clave_abuse)
+            c.post("/abusech/quitar", data={"_csrf": token})
+            self.assertNotIn("ABUSECH_AUTH_KEY", os.environ)
+
+        # Antivirus: un programa disfrazado de PDF sale peligroso, y el archivo no queda guardado
+        from mailsentry import antivirus as av
+        from mailsentry.antivirus import Hallazgo
+
+        self.assertEqual(c.get("/antivirus").status_code, 200)
+        limpio = Hallazgo(av.DEFENDER, "limpio", "Sin amenazas conocidas.")
+        with mock.patch.object(av, "escanear_defender", return_value=limpio), \
+                mock.patch.object(av, "ruta_defender", return_value=Path("MpCmdRun.exe")):
+            r = c.post("/antivirus", data={"_csrf": token, "archivo": (io.BytesIO(b"MZ" + b"\0" * 200), "factura.pdf")},
+                       content_type="multipart/form-data")
+        html = r.get_data(as_text=True)
+        self.assertIn("Archivo peligroso", html)
+        self.assertIn("programa de Windows", html)
+        self.assertFalse(any(av.DIR_MUESTRAS.glob("*")) if av.DIR_MUESTRAS.exists() else False)
 
     def test_login_incorrecto_y_api(self):
         c = self.app.test_client()

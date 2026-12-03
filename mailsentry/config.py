@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import secrets
@@ -10,6 +11,10 @@ import sys
 import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+from . import secretos
+
+log = logging.getLogger(__name__)
 
 # Instalado como .exe, el programa vive en una carpeta de solo lectura (Archivos de programa):
 # los datos de la empresa van a %LOCALAPPDATA%\MailSentry y la plantilla viaja dentro del paquete.
@@ -79,6 +84,8 @@ class Config:
     webhook_url: str = ""
     alerta_nivel_minimo: str = "alto"
     virustotal_env: str = "VT_API_KEY"
+    abuse_env: str = "ABUSECH_AUTH_KEY"
+    defender: bool = True  # revisar adjuntos con Microsoft Defender (si el equipo lo tiene)
     feeds: list[str] = field(default_factory=list)
     api_token_env: str = "MAILSENTRY_API_TOKEN"
     buzones: list[Buzon] = field(default_factory=list)
@@ -111,6 +118,10 @@ class Config:
         return os.environ.get(self.virustotal_env, "") if self.virustotal_env else ""
 
     @property
+    def abuse_key(self) -> str:
+        return os.environ.get(self.abuse_env, "") if self.abuse_env else ""
+
+    @property
     def api_token(self) -> str:
         return os.environ.get(self.api_token_env, "") if self.api_token_env else ""
 
@@ -120,21 +131,43 @@ class Config:
 
 
 def _cargar_env(ruta: Path) -> None:
-    """Lector mínimo de archivos .env (CLAVE=valor). No pisa variables ya definidas."""
+    """Lector mínimo de archivos .env (CLAVE=valor). No pisa variables ya definidas.
+
+    Los secretos se guardan cifrados (ver secretos.py) y se descifran solo en memoria. Si quedó alguno en
+    texto plano (escrito a mano o de una versión anterior), se cifra en el archivo en este momento.
+    """
     if not ruta.exists():
         return
+    planos = []
     for linea in ruta.read_text(encoding="utf-8").splitlines():
         linea = linea.strip()
         if not linea or linea.startswith("#") or "=" not in linea:
             continue
         clave, valor = linea.split("=", 1)
-        valor = valor.strip().strip('"').strip("'")
-        if valor:
-            os.environ.setdefault(clave.strip(), valor)
+        clave, valor = clave.strip(), valor.strip().strip('"').strip("'")
+        if not valor:
+            continue
+        try:
+            os.environ.setdefault(clave, secretos.revelar(valor))
+        except secretos.ErrorSecreto as error:
+            log.warning("No se pudo leer %s del .env (%s). Si cambió de PC o de cuenta de Windows, vuelva a "
+                        "conectarlo desde el panel.", clave, error)
+            continue
+        if secretos.es_secreto(clave) and not valor.startswith(secretos.PREFIJO):
+            planos.append(clave)
+    if planos and secretos.disponible():
+        for clave in planos:
+            try:
+                guardar_variable_env(clave, os.environ[clave], ruta.parent)
+            except (OSError, ValueError, secretos.ErrorSecreto) as error:
+                log.warning("No se pudo cifrar %s en el .env: %s", clave, error)
 
 
 def guardar_variable_env(nombre: str, valor: str, raiz: Path | None = None) -> None:
-    """Guarda (o borra, con valor vacío) una variable en el .env de la instalación y la aplica ya."""
+    """Guarda (o borra, con valor vacío) una variable en el .env de la instalación y la aplica ya.
+
+    Las credenciales se escriben cifradas: el texto plano solo existe en la memoria del programa.
+    """
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", nombre):
         raise ValueError(f"Nombre de variable no válido: {nombre!r}")
     if any(ord(c) < 32 or ord(c) == 127 for c in valor):
@@ -143,7 +176,7 @@ def guardar_variable_env(nombre: str, valor: str, raiz: Path | None = None) -> N
     lineas = ruta.read_text(encoding="utf-8").splitlines() if ruta.exists() else []
     lineas = [linea for linea in lineas if not re.match(rf"\s*{re.escape(nombre)}\s*=", linea)]
     if valor:
-        lineas.append(f"{nombre}={valor}")
+        lineas.append(f"{nombre}={secretos.proteger(valor) if secretos.es_secreto(nombre) else valor}")
         os.environ[nombre] = valor
     else:
         os.environ.pop(nombre, None)
@@ -151,12 +184,33 @@ def guardar_variable_env(nombre: str, valor: str, raiz: Path | None = None) -> N
     _solo_propietario(ruta)
 
 
+def leer_variable_env(nombre: str, raiz: Path | None = None) -> str:
+    """Valor (descifrado) de una variable del .env; vacío si no está."""
+    ruta = (raiz or RAIZ) / ".env"
+    if not ruta.exists():
+        return ""
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        clave, _, valor = linea.partition("=")
+        if clave.strip() == nombre:
+            return secretos.revelar(valor.strip())
+    return ""
+
+
 def _solo_propietario(ruta: Path) -> None:
-    """Archivos con secretos: solo los puede leer la cuenta que corre MailSentry (best effort en Windows)."""
+    """Archivos con secretos: solo los puede abrir la cuenta que corre MailSentry."""
     try:
         os.chmod(ruta, 0o600)
     except OSError:
         pass
+    if os.name == "nt" and os.environ.get("USERNAME"):
+        # En Windows chmod no restringe la lectura: se quitan los permisos heredados y se deja solo al usuario
+        import subprocess
+
+        try:
+            subprocess.run(["icacls", str(ruta), "/inheritance:r", "/grant:r", f"{os.environ['USERNAME']}:F"],
+                           capture_output=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def normalizar_url_bd(url: str) -> str:
@@ -242,6 +296,8 @@ def cargar(ruta: Path | None = None) -> Config:
         webhook_url=ale.get("webhook_url", ""),
         alerta_nivel_minimo=nivel if nivel in NIVELES else "alto",
         virustotal_env=intel.get("virustotal_api_key_env", "VT_API_KEY"),
+        abuse_env=intel.get("abusech_auth_key_env", "ABUSECH_AUTH_KEY"),
+        defender=bool(datos.get("antivirus", {}).get("defender", True)),
         feeds=list(intel.get("feeds", [])),
         api_token_env=api.get("token_env", "MAILSENTRY_API_TOKEN"),
         buzones=buzones,

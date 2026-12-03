@@ -71,7 +71,7 @@
 
 {% if tiene_rol('admin') %}
 <section class="tarjeta mt">
-  <header><div><div class="etiqueta-hud">Inteligencia externa</div><h2>VirusTotal (opcional, gratis)</h2>
+  <header><div><div class="etiqueta-hud">Inteligencia externa</div><h2>VirusTotal (opcional)</h2>
     <p>Consulta en más de 70 antivirus la reputación de los dominios, enlaces y adjuntos de los correos dudosos.</p></div></header>
   {% if vt %}
   <p><span class="badge b-legitimo"><span class="ico">✓</span>Conectado</span>
@@ -96,9 +96,42 @@
       <li>Péguela aquí al lado y pulse <b>Probar y conectar</b>.</li>
     </ol>
   </div>
-  <p class="muted" style="margin:12px 0 0;font-size:12.5px">Cuenta gratuita: 4 consultas por minuto y 500 al día;
+  <p class="muted" style="margin:12px 0 0;font-size:12.5px"><b>Importante:</b> las condiciones de VirusTotal
+    reservan la clave gratuita para uso personal y no comercial; para usarla en una empresa piden su plan Premium.
+    Cuenta gratuita: 4 consultas por minuto y 500 al día;
     si se agotan, MailSentry sigue analizando con sus otras capas. Por privacidad se envía solo el dominio, el
     enlace sin sus parámetros y la huella (hash) de los adjuntos, nunca el contenido del correo.</p>
+  {% endif %}
+</section>
+
+<section class="tarjeta mt">
+  <header><div><div class="etiqueta-hud">Inteligencia externa · Antivirus</div><h2>abuse.ch: MalwareBazaar y URLhaus (opcional)</h2>
+    <p>Bases públicas de malware real: revisa la huella de cada adjunto y los enlaces que descargan virus.</p></div></header>
+  {% if abuse %}
+  <p><span class="badge b-legitimo"><span class="ico">✓</span>Conectado</span>
+    <span class="muted">Clave {{ abuse.clave }} · {{ abuse.consultas_hoy }} consultas hoy</span></p>
+  {% if abuse.ultimo_error %}<p class="muted">Último aviso: {{ abuse.ultimo_error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('panel.quitar_abusech') }}">{{ csrf_input() }}
+    <button class="btn" type="submit">Desconectar</button></form>
+  {% else %}
+  <div class="grid g-2">
+    <form method="post" action="{{ url_for('panel.conectar_abusech') }}" autocomplete="off">
+      {{ csrf_input() }}
+      <div class="campo"><label for="abuse-clave">Auth-Key de abuse.ch</label>
+        <input id="abuse-clave" type="password" name="clave" required maxlength="200" autocomplete="new-password"
+               placeholder="Pegue aquí su Auth-Key"></div>
+      <button class="btn btn-primario" type="submit">Probar y conectar</button>
+    </form>
+    <ol class="pasos-gmail">
+      <li>Entre a abuse.ch con su cuenta de Google, Microsoft o GitHub:
+        <a href="https://auth.abuse.ch/" target="_blank" rel="noopener noreferrer">abrir ↗</a></li>
+      <li>En su perfil, en la sección <b>Auth-Key</b>, genere una clave y cópiela.</li>
+      <li>Péguela aquí al lado y pulse <b>Probar y conectar</b>.</li>
+    </ol>
+  </div>
+  <p class="muted" style="margin:12px 0 0;font-size:12.5px">Se envía solo la huella SHA-256 de los adjuntos y los
+    enlaces sin parámetros. Sin esta conexión, los adjuntos igual se revisan con Microsoft Defender y con el análisis
+    propio de MailSentry. La clave se guarda cifrada en este equipo.</p>
   {% endif %}
 </section>
 {% endif %}

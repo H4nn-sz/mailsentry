@@ -37,6 +37,7 @@ class Contexto:
     feeds: object | None = None  # inteligencia.Feeds
     modelo: object | None = None  # ml.ModeloML
     intel: object | None = None  # inteligencia.VirusTotal
+    antivirus: object | None = None  # antivirus.Antivirus (Defender + MalwareBazaar)
     umbral_sospechoso: int = 35
     umbral_phishing: int = 65
     umbral_critico: int = 85

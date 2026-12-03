@@ -22,7 +22,7 @@ from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES
 from ..ingesta import imap, vigilante
 from ..util import a_local, ahora, desarmar_texto, zona
 from .rutas_auth import validar_password
-from .seguridad import ROLES, cfg, direccion_publica, limitador_asistente, limitador_buzones, requiere_rol
+from .seguridad import ROLES, cfg, direccion_publica, limitador_archivos, limitador_asistente, limitador_buzones, requiere_rol
 
 bp = Blueprint("panel", __name__)
 POR_PAGINA = 50
@@ -426,6 +426,41 @@ def verificar_link():
     )
 
 
+# ------------------------------------------------------------------ antivirus de archivos
+
+@bp.route("/antivirus", methods=["GET", "POST"])
+@requiere_rol("lector")
+def antivirus():
+    """Revisa un archivo (de WhatsApp, una USB, una descarga) con Defender, MalwareBazaar, VirusTotal y el
+    análisis propio. El archivo solo vive en memoria y en una copia temporal que se borra al terminar."""
+    from .. import antivirus as av
+
+    informe = None
+    if request.method == "POST":
+        archivo = request.files.get("archivo")
+        if not archivo or not archivo.filename:
+            flash("Elija el archivo que quiere revisar.", "error")
+        elif not limitador_archivos.consumir(f"av:{_usuario()}"):
+            flash("Revisó muchos archivos seguidos. Espere unos minutos y vuelva a intentarlo.", "error")
+        else:
+            datos = archivo.read(av.TAMANO_MAXIMO + 1)
+            if len(datos) > av.TAMANO_MAXIMO:
+                flash("El archivo supera los 32 MB que se pueden revisar aquí.", "error")
+            elif not datos:
+                flash("El archivo está vacío.", "error")
+            else:
+                with db.sesion() as s:
+                    ctx = servicio.construir_contexto(s, cfg())
+                informe = av.analizar_archivo(archivo.filename, datos, ctx)
+                with db.sesion() as s:
+                    registrar_evento(s, _usuario(), "antivirus_archivo",
+                                     f"{informe.veredicto} · {informe.sha256[:16]} · {informe.nombre[:80]}")
+                    s.commit()
+    return render_template("antivirus.html", informe=informe, defender=av.estado_defender(),
+                           tiene_defender=av.ruta_defender() is not None,
+                           vt=cfg().virustotal_key != "", abuse=cfg().abuse_key != "")
+
+
 # ------------------------------------------------------------------ asistente de consultas (IA)
 
 @bp.get("/asistente")
@@ -697,7 +732,7 @@ def buzones():
     return render_template("buzones.html", buzones=cfg().buzones, estados=imap.estados(),
                            intervalo=cfg().intervalo_buzones, webhook_url=cfg().webhook_url,
                            alerta_nivel=cfg().alerta_nivel_minimo,
-                           vt=_estado_virustotal(),
+                           vt=_estado_virustotal(), abuse=_estado_abuse(),
                            bd_actual=("Local (en este equipo)" if cfg().db_url.startswith("sqlite")
                                       else "Supabase / PostgreSQL · " + describir_url_bd(cfg().db_url).split("@")[-1].split("?")[0]))
 
@@ -707,7 +742,19 @@ def _estado_virustotal() -> dict | None:
     if cliente is None:
         return None
     clave = cliente.api_key
-    return {**cliente.estado(), "clave": f"{clave[:4]}…{clave[-4:]}" if len(clave) > 12 else "configurada"}
+    return {**cliente.estado(), "clave": _enmascarar(clave)}
+
+
+def _enmascarar(clave: str) -> str:
+    """Solo los 4 últimos caracteres: suficiente para reconocerla, inútil para usarla."""
+    return f"terminada en …{clave[-4:]}" if len(clave) > 16 else "configurada"
+
+
+def _estado_abuse() -> dict | None:
+    from ..antivirus import cliente_abuse
+
+    cliente = cliente_abuse(cfg().abuse_key)
+    return {**cliente.estado(), "clave": _enmascarar(cliente.clave)} if cliente else None
 
 
 @bp.post("/virustotal/conectar")
@@ -743,6 +790,42 @@ def quitar_virustotal():
         registrar_evento(s, _usuario(), "virustotal_config", "API key quitada")
         s.commit()
     flash("VirusTotal desconectado.", "ok")
+    return redirect(url_for("panel.buzones"))
+
+
+@bp.post("/abusech/conectar")
+@requiere_rol("admin")
+def conectar_abusech():
+    """Prueba la Auth-Key de abuse.ch (MalwareBazaar y URLhaus) y la guarda cifrada en este equipo."""
+    from ..antivirus import AbuseCh
+    from ..config import guardar_variable_env
+
+    clave = re.sub(r"\s+", "", request.form.get("clave", ""))[:200]
+    if not re.fullmatch(r"[A-Za-z0-9]{20,100}", clave):
+        flash("La Auth-Key de abuse.ch son letras y números (unos 48). Cópiela completa desde auth.abuse.ch.", "error")
+        return redirect(url_for("panel.buzones"))
+    ok, mensaje = AbuseCh(clave).probar()
+    if not ok:
+        flash(mensaje, "error")
+        return redirect(url_for("panel.buzones"))
+    guardar_variable_env(cfg().abuse_env or "ABUSECH_AUTH_KEY", clave)
+    with db.sesion() as s:
+        registrar_evento(s, _usuario(), "abusech_config", "Auth-Key conectada")
+        s.commit()
+    flash(mensaje + " Desde ahora se revisan los adjuntos y enlaces contra sus bases de malware.", "ok")
+    return redirect(url_for("panel.buzones"))
+
+
+@bp.post("/abusech/quitar")
+@requiere_rol("admin")
+def quitar_abusech():
+    from ..config import guardar_variable_env
+
+    guardar_variable_env(cfg().abuse_env or "ABUSECH_AUTH_KEY", "")
+    with db.sesion() as s:
+        registrar_evento(s, _usuario(), "abusech_config", "Auth-Key quitada")
+        s.commit()
+    flash("abuse.ch desconectado.", "ok")
     return redirect(url_for("panel.buzones"))
 
 

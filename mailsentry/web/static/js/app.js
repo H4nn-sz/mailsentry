@@ -494,3 +494,11 @@
     });
   });
 })();
+
+// Formularios que tardan (revisar archivos): avisa que se está trabajando y evita envíos dobles
+document.querySelectorAll('form [data-texto-espera]').forEach((boton) => {
+  boton.form.addEventListener('submit', () => {
+    boton.disabled = true;
+    boton.textContent = boton.dataset.textoEspera;
+  });
+});

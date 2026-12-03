@@ -28,6 +28,7 @@
   0 0 0 7.07 7.07l1.71-1.71',
   'panel.personal': 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.5M22
   21c0-3-2-5-4.5-5.7',
+  'panel.antivirus': 'M14 3H6v18h6M14 3l5 5v3M14 3v5h5M17 13l4 1.5V17c0 2.2-1.7 3.5-4 4-2.3-.5-4-1.8-4-4v-2.5z',
   'panel.listas': 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   'panel.buzones': 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5',
   'panel.asistente': 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9 10h6M9 14h4',
@@ -55,6 +56,7 @@
         {{ enlace('panel.inicio', 'Panel', iconos['panel.inicio']) }}
         {{ enlace('panel.correos', 'Correos', iconos['panel.correos']) }}
         {{ enlace('panel.verificar_link', 'Verificar link', iconos['panel.verificar_link']) }}
+        {{ enlace('panel.antivirus', 'Antivirus', iconos['panel.antivirus']) }}
         {{ enlace('panel.asistente', 'Asistente IA', iconos['panel.asistente']) }}
         {% if tiene_rol('analista') %}{{ enlace('panel.analizar', 'Analizar', iconos['panel.analizar']) }}{% endif %}
         {{ enlace('panel.reporte', 'Reporte', iconos['panel.reporte']) }}

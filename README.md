@@ -1,10 +1,12 @@
-# MailSentry · Detector de phishing para empresas
+# MailSentry · Protección contra phishing y malware para empresas
 
 **Página del producto:** https://h4nn-sz.github.io/mailsentry/
 
 Programa en Python que vigila los correos de la empresa, detecta phishing con un motor de
-5 capas más un modelo de IA que aprende de sus correcciones, y muestra todo en un panel web:
-cuántos ataques se recibieron, de qué tipo, a quién atacaron, qué marcas imitaron y qué hacer.
+5 capas más un modelo de IA que aprende de sus correcciones, revisa cada adjunto con un antivirus
+(Microsoft Defender, MalwareBazaar y VirusTotal) y muestra todo en un panel web: cuántos ataques se
+recibieron, de qué tipo, a quién atacaron, qué marcas imitaron y qué hacer. También revisa cualquier
+archivo suelto (de WhatsApp, una USB o una descarga) antes de abrirlo.
 
 Pensado para una MYPE peruana (bancos, SUNAT, Yape, couriers locales, fraude del CEO), con una
 arquitectura que escala a una empresa grande (PostgreSQL, Microsoft 365, API, roles, auditoría).
@@ -100,9 +102,10 @@ También sirve con Teams, Slack, Discord y Google Chat.
 | Remitente | Dominios que imitan al suyo, a una marca o a un proveedor habitual (`textilesdeisur`, `micros0ft-office`, `viabcp-seguridad`, letras cirílicas); nombre de un directivo desde Gmail; "Responder a" desviado; cargo corporativo desde correo gratuito |
 | Enlaces | Texto que muestra un dominio y lleva a otro; IPs; acortadores; hosting gratuito (`web.app`, `netlify.app`...); marca dentro de un dominio ajeno; listas públicas de phishing; desenvuelve Safe Links |
 | Contenido | Urgencia, pedido de credenciales, cambio de cuenta bancaria, premios, extorsión, intimidación tributaria/judicial, códigos QR (quishing), formularios y scripts incrustados, falsas respuestas (`RE:` sin conversación) |
-| Adjuntos | Ejecutables, doble extensión (`factura.pdf.exe`), macros, `.iso`, HTML/SVG de captura, PDF con JavaScript, ZIP cifrado con la clave en el mismo correo, programas disfrazados (cabecera MZ) |
+| Adjuntos | Ejecutables, doble extensión (`factura.pdf.exe`), macros, `.iso`, HTML/SVG de captura, PDF con JavaScript, ZIP cifrado con la clave en el mismo correo, programas, accesos directos y OneNote disfrazados (por sus primeros bytes, no por el nombre) |
+| Antivirus | Cada adjunto pasa por Microsoft Defender y su huella por MalwareBazaar y VirusTotal |
 | IA | Clasificador de texto (palabras + significado) con un modelo base listo desde el día 1, que se adapta con los correos que confirman sus analistas; reconoce variantes de ataques ya confirmados |
-| Inteligencia (opcional) | VirusTotal (dominios, enlaces y adjuntos) y feeds de phishing (`python main.py actualizar-feeds`) |
+| Inteligencia (opcional) | VirusTotal (dominios, enlaces y adjuntos), URLhaus (enlaces que descargan malware) y feeds de phishing (`python main.py actualizar-feeds`) |
 
 Cada correo recibe un puntaje 0–100, un veredicto (legítimo / sospechoso / phishing), un nivel de
 riesgo, una categoría y la **explicación de cada señal**. Una señal crítica nunca puede ser
@@ -130,12 +133,31 @@ marcó así?», «¿puedo abrir el enlace?», «ya hice clic, ¿qué hago?», «
 La IA semántica (que entiende el significado del texto) se descarga una sola vez, unos 220 MB:
 sola al iniciar MailSentry, desde **Modelo de IA**, o con `python main.py descargar-ia`.
 
-## VirusTotal (opcional, gratis)
+## Antivirus de adjuntos y archivos
 
-En **Buzones → VirusTotal** pegue la API key de su cuenta gratuita de
+| Motor | Qué hace | Costo | Qué sale del equipo |
+|---|---|---|---|
+| Microsoft Defender | Revisa el contenido del adjunto (copia temporal con extensión `.muestra`, que se borra al terminar) | Incluido en Windows 10/11 | Nada adicional |
+| Análisis de MailSentry | Programas disfrazados por sus primeros bytes, macros, comprimidos cifrados, PDF/HTML con código | Incluido | Nada |
+| MalwareBazaar y URLhaus (abuse.ch) | Huella del adjunto contra muestras de malware real; enlaces que descargan virus | Auth-Key gratis en [auth.abuse.ch](https://auth.abuse.ch/) | Solo la huella SHA-256 y el enlace sin parámetros |
+| VirusTotal | Opinión de más de 70 antivirus | Ver abajo | Solo dominio, enlace sin parámetros y huella |
+
+En el menú **Antivirus** cualquier usuario puede subir un archivo (hasta 32 MB) y ver el resultado de
+cada motor antes de abrirlo. El archivo nunca se ejecuta ni se guarda. Defender detecta, por ejemplo, el
+archivo de prueba estándar EICAR (`Virus:DOS/EICAR_Test_File`), comprobado en las pruebas automáticas.
+
+**Licencias de los servicios externos.** Cada empresa usa sus propias claves (se conectan desde
+**Buzones**), nunca una clave compartida del proveedor de MailSentry. Las condiciones de VirusTotal reservan
+la API gratuita para uso no comercial: una empresa que lo use en su operación necesita su plan Premium.
+abuse.ch es gratuito con uso razonable y puede pedir una suscripción (vía Spamhaus) para uso comercial
+intensivo. Sin ninguno de los dos, los adjuntos igual se revisan con Defender y el análisis propio.
+
+## VirusTotal (opcional)
+
+En **Buzones → VirusTotal** pegue la API key de su cuenta de
 [virustotal.com](https://www.virustotal.com/gui/join-us) (la copia desde
-[su página de API key](https://www.virustotal.com/gui/my-apikey)): MailSentry la prueba y la guarda solo en
-`.env`. Se consulta únicamente para correos ya dudosos, respetando la cuota gratuita (4 consultas
+[su página de API key](https://www.virustotal.com/gui/my-apikey)): MailSentry la prueba y la guarda cifrada
+en este equipo. Se consulta únicamente para correos ya dudosos, respetando la cuota gratuita (4 consultas
 por minuto, 500 al día; si se agota, el análisis sigue con las demás capas). Por privacidad se envía
 solo el dominio, el enlace sin sus parámetros y la huella (hash) de los adjuntos.
 
@@ -225,8 +247,15 @@ python ventas/generar_propuesta.py "Comercial Ejemplo S.A.C." --contacto "Ana To
 - Cambiar una contraseña cierra las sesiones abiertas de esa cuenta en otros equipos.
 - Protección CSRF, cabeceras estrictas (CSP sin scripts en línea, sin marcos, sin caché de páginas con
   datos), redirecciones solo internas tras el login y exportación CSV sin inyección de fórmulas.
-- Los secretos (.env) no aceptan saltos de línea (no se pueden inyectar variables) y los webhooks no
+- Contraseñas de correo, API keys y la URL de la base se guardan **cifradas con DPAPI de Windows**
+  (`dpapi:…` en `.env`): solo las puede descifrar la cuenta de Windows que las guardó, así que el archivo
+  copiado a otra PC no sirve. Los `.env` antiguos en texto plano se cifran solos al arrancar. El archivo
+  queda además con permisos solo para esa cuenta.
+- Ninguna clave llega completa al navegador: el panel muestra solo sus 4 últimos caracteres. Los
+  formularios de claves nunca devuelven lo que se escribió.
+- Los secretos no aceptan saltos de línea (no se pueden inyectar variables) y los webhooks no
   pueden apuntar a la red interna.
+- Revisar archivos tiene límite de 20 por usuario cada 10 minutos, y conectar buzones, de 8 intentos.
 - Con HTTPS, defina `MAILSENTRY_HTTPS=1`: cookie solo por HTTPS y HSTS.
 - El HTML de los correos nunca se muestra: solo texto plano con los enlaces desactivados (`hxxps://`).
 - Por defecto el panel solo es accesible desde la misma PC (`127.0.0.1`). Para abrirlo a la red use
