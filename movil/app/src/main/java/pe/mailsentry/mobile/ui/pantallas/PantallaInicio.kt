@@ -1,6 +1,18 @@
 package pe.mailsentry.mobile.ui.pantallas
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import pe.mailsentry.mobile.ui.Pestana
+import pe.mailsentry.mobile.ui.tema.SuperficieVariante
+import pe.mailsentry.mobile.ui.tema.VerdeSeguro
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,11 +72,12 @@ fun PantallaInicio(
     onRefrescar: () -> Unit,
     onAbrirCorreo: (Int) -> Unit,
     onDesvincular: () -> Unit,
+    onIrA: (Pestana) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (!vinculado) {
+            TarjetaPersonal(onIrA)
             TarjetaVincular(onEscanearVinculo, cargando)
-            TarjetaSinConexion()
             return@Column
         }
         TarjetaEmpresa(info, cargando, error, onRefrescar)
@@ -83,33 +96,55 @@ fun PantallaInicio(
 }
 
 @Composable
-private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
+private fun TarjetaPersonal(onIrA: (Pestana) -> Unit) {
     Tarjeta {
-        Titulo("Conecte el celular con su empresa",
-            "Vea en el celular las amenazas que MailSentry detecta en los correos, revise archivos con antivirus y pregunte al asistente.")
-        Text("1. En el panel de MailSentry abra Celulares → Generar código.\n2. Pulse el botón y apunte la cámara al código.",
-            color = TextoPrincipal, fontSize = 13.sp, lineHeight = 19.sp)
-        Button(onClick = onEscanear, enabled = !cargando, modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = NaranjaAcento)) {
-            if (cargando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Vincular con mi empresa")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Titulo("Su protección personal",
+                    "Todo se revisa dentro del celular: sin cuenta, sin anuncios y sin enviar sus datos a nadie.")
             }
+            Icon(Icons.Default.Shield, null, tint = VerdeSeguro, modifier = Modifier.size(30.dp))
         }
+        AccionPersonal(Icons.Default.Link, "Revisar un enlace o mensaje", "De WhatsApp, SMS o un código QR") { onIrA(Pestana.REVISAR) }
+        AccionPersonal(Icons.Default.AttachFile, "Revisar un archivo", "APK y programas disfrazados de PDF o foto") { onIrA(Pestana.REVISAR) }
+        AccionPersonal(Icons.Default.Call, "Proteger mis llamadas", "País de cada número y llamadas Wangiri") { onIrA(Pestana.LLAMADAS) }
+        Text("También puede compartir un mensaje o archivo con MailSentry desde WhatsApp, SMS o Gmail.",
+            color = TextoSecundario, fontSize = 12.5.sp, lineHeight = 17.sp)
     }
 }
 
 @Composable
-private fun TarjetaSinConexion() {
+private fun AccionPersonal(icono: ImageVector, titulo: String, detalle: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SuperficieVariante).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icono, null, tint = NaranjaAcento, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titulo, color = TextoPrincipal, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+            Text(detalle, color = TextoSecundario, fontSize = 12.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextoSecundario)
+    }
+}
+
+@Composable
+private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
     Tarjeta {
-        Titulo("Sin vincular también le protege")
-        Text("• Revisa enlaces, mensajes de WhatsApp/SMS y códigos QR.\n" +
-            "• Reconoce archivos y APK disfrazados.\n" +
-            "• Identifica llamadas de cobro internacional (Wangiri) y números del extranjero.\n" +
-            "• Sus contactos nunca salen del teléfono.",
+        Titulo("¿Su empresa usa MailSentry?",
+            "Vincule el celular para ver las amenazas de los correos de la empresa, revisar archivos con antivirus y usar el asistente.")
+        Text("En el panel de MailSentry abra Celulares → Generar código y escanéelo.",
             color = TextoSecundario, fontSize = 13.sp, lineHeight = 19.sp)
+        OutlinedButton(onClick = onEscanear, enabled = !cargando, modifier = Modifier.fillMaxWidth()) {
+            if (cargando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = NaranjaAcento)
+                Spacer(Modifier.width(8.dp))
+                Text("Vincular con mi empresa", color = NaranjaAcento)
+            }
+        }
     }
 }
 

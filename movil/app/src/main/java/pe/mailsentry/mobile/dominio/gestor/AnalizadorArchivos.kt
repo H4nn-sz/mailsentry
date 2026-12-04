@@ -72,7 +72,7 @@ object AnalizadorArchivos {
         return ResultadoArchivo(
             nombre = nombre, tamano = datos.size.toLong(), sha256 = sha256(datos), tipoReal = descripcion,
             veredicto = veredicto, resumen = resumen, recomendacion = recomendacion,
-            motores = listOf(MotorArchivo("Revisión del celular", if (veredicto == "sin_amenazas") "limpio" else "sospechoso", resumen)),
+            motores = listOf(MotorArchivo("Revisión del celular", if (veredicto == "sin_amenazas") "limpio" else veredicto, resumen)),
             senales = senales.sortedByDescending { it.puntos }, enServidor = false,
         )
     }

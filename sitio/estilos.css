@@ -162,10 +162,57 @@ ol.pasos { list-style: none; padding: 0; margin: 0; }
 .cifra { display: block; font-size: clamp(30px, 3.4vw, 42px); font-weight: 700; letter-spacing: -.02em; color: var(--calor-brillo); line-height: 1.1; }
 .cifras p { margin: 6px 0 0; color: var(--texto-2); }
 .rejilla.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.movil-demo { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: center; }
-.movil-demo img { width: 100%; height: auto; border-radius: 28px; border: 6px solid #2a2e36; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+@media (max-width: 900px) { .rejilla.dos { grid-template-columns: 1fr; } }
+
+/* Botón naranja (descarga de la app) */
+.boton-calor { background: var(--calor); border-color: var(--calor); color: #fff; }
+.boton-calor:hover { background: #f07636; }
+.boton-grande { padding: 15px 28px; font-size: 16.5px; border-radius: 12px; }
+
+/* Dos caminos: empresa y personal */
+#para-quien { padding-top: 48px; }
+.camino { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.camino:hover { border-color: var(--borde-fuerte); transform: translateY(-2px); }
+.camino-etq { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-3); margin-bottom: 6px; }
+.camino-accion { margin-top: 14px; font-weight: 600; font-size: 15px; color: #fff; }
+.camino-personal { border-color: rgba(229, 103, 43, .45); background: linear-gradient(160deg, #1a120d, var(--superficie) 60%); }
+.camino-personal .camino-etq, .camino-personal .camino-accion { color: var(--calor-brillo); }
+
+/* Antivirus (demostración) */
+.archivo-ejemplo { border-radius: 18px; padding: 24px; border: 1px solid var(--borde); background: var(--superficie-2);
+  display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; align-content: start; }
+.archivo-icono { width: 52px; height: 64px; border-radius: 8px; background: #d8453b; color: #fff; font-weight: 800; font-size: 14px;
+  display: grid; place-items: end center; padding-bottom: 10px; clip-path: polygon(0 0, 72% 0, 100% 22%, 100% 100%, 0 100%); }
+.archivo-nombre { display: block; font-size: 19px; overflow-wrap: anywhere; }
+.archivo-nombre span { color: #ff8f8f; text-decoration: underline wavy rgba(255, 143, 143, .6); text-underline-offset: 4px; }
+.archivo-meta { display: block; color: var(--texto-3); font-size: 13.5px; margin-top: 2px; }
+.archivo-ejemplo p { grid-column: 1 / -1; margin: 0; color: var(--texto-2); }
+.motores { list-style: none; padding: 0; margin: 20px 0 12px; display: grid; gap: 0; }
+.motores li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 11px 0; border-top: 1px solid var(--borde); align-items: center; }
+.motores b { font-size: 15px; }
+.motores span { grid-column: 1; color: var(--texto-2); font-size: 13.5px; }
+.motores em { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: 13px; font-weight: 600; padding: 4px 11px; border-radius: 99px; }
+.m-amenaza { background: rgba(208, 59, 59, .18); color: #ff8f8f; }
+
+/* App personal */
+.telefonos { display: flex; justify-content: center; align-items: flex-end; gap: clamp(12px, 3vw, 36px); margin: 8px 0 44px; }
+.telefonos figure { margin: 0; width: min(250px, 30%); text-align: center; }
+.telefonos img { display: block; width: 100%; height: auto; border-radius: 26px; border: 6px solid #262a31; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
+.telefonos .telefono-centro { width: min(285px, 36%); }
+.telefonos figcaption { margin-top: 12px; color: var(--texto-2); font-size: 14px; }
+.funciones h3 { font-size: 17px; }
+.funciones p { font-size: 14.5px; }
+.descarga { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: center;
+  padding: clamp(22px, 3vw, 34px); border-radius: 20px; border: 1px solid rgba(229, 103, 43, .45);
+  background: linear-gradient(135deg, #1d130d, var(--superficie) 70%); }
+.descarga h3 { margin: 0 0 10px; font-size: 24px; }
+.descarga ol { margin: 0 0 14px; padding-left: 20px; color: var(--texto-2); display: grid; gap: 4px; }
+.descarga b { color: #fff; }
+.descarga-acciones { display: grid; gap: 14px; justify-items: start; }
 @media (max-width: 900px) {
-  .movil-demo { grid-template-columns: 1fr; justify-items: center; }
-  .movil-demo img { max-width: 260px; }
-  .rejilla.dos { grid-template-columns: 1fr; }
+  .descarga { grid-template-columns: 1fr; }
+  .telefonos figure:not(.telefono-centro) { display: none; }
+  .telefonos .telefono-centro { width: min(270px, 80%); }
 }
+@media (max-width: 1100px) { .rejilla.cuatro.planes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .rejilla.cuatro.planes, .rejilla.cuatro.funciones { grid-template-columns: 1fr; } }

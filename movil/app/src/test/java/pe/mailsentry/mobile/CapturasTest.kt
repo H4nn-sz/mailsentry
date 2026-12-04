@@ -24,6 +24,9 @@ import pe.mailsentry.mobile.datos.remotos.InfoServidor
 import pe.mailsentry.mobile.datos.remotos.MotorArchivo
 import pe.mailsentry.mobile.datos.remotos.ResultadoArchivo
 import pe.mailsentry.mobile.dominio.gestor.AnalizadorEnlaces
+import pe.mailsentry.mobile.dominio.modelo.EvaluacionLlamada
+import pe.mailsentry.mobile.dominio.modelo.InformacionTelefono
+import pe.mailsentry.mobile.dominio.modelo.NivelRiesgo
 import pe.mailsentry.mobile.ui.BarraInferior
 import pe.mailsentry.mobile.ui.MensajeChat
 import pe.mailsentry.mobile.ui.Pestana
@@ -91,7 +94,29 @@ class CapturasTest {
 
     @Test
     fun llamadas() = capturar("5_llamadas", Pestana.LLAMADAS) {
-        PantallaLlamadas(false, listOf(NumeroBloqueado("+2348031234567", "Wangiri: cobro internacional", "alto")), {}, {}, {}, {})
+        PantallaLlamadas(true, listOf(
+            NumeroBloqueado("+2475012345", "Wangiri: Isla Ascensión", "alto"),
+            NumeroBloqueado("+51987654321", "Bloqueado a mano", "manual"),
+        ), {}, {}, {}, {})
+    }
+
+    @Test
+    fun archivoPersonal() = capturar("7_archivo_personal", Pestana.REVISAR) {
+        val apk = byteArrayOf(0x50, 0x4B, 0x03, 0x04) + ByteArray(30) + "AndroidManifest.xml".toByteArray()
+        PantallaRevisar("", {}, false, null, null,
+            pe.mailsentry.mobile.dominio.gestor.AnalizadorArchivos.analizar("Comprobante_Yape.pdf.apk", apk), null, {}, {}, {})
+    }
+
+    @Test
+    fun llamadaWangiri() = capturar("8_llamada_wangiri", Pestana.REVISAR) {
+        val info = InformacionTelefono("+247 5012345", "+2475012345", "+247 5012345", "5012345", 247, "AC", "Isla Ascensión",
+            "🇦🇨", "", "", "Tarifa internacional especial", true, true, true, "Prefijo de cobro internacional muy usado en fraudes de llamada perdida.")
+        PantallaRevisar("+247 5012345", {}, false, null, null, null,
+            EvaluacionLlamada("+2475012345", NivelRiesgo.PELIGROSO, 85, "Llamada sospechosa de fraude Wangiri",
+                "Isla Ascensión: prefijo de cobro internacional muy usado en fraudes de llamada perdida.",
+                "No conteste ni devuelva la llamada: le pueden cobrar tarifas internacionales abusivas.",
+                infoTelefono = info),
+            {}, {}, {})
     }
 
     @Test

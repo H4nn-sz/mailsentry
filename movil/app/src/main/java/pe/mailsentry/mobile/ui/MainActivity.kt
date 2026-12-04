@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
                     Pestana.INICIO -> PantallaInicio(
                         vinculado = vm.vinculado, info = vm.info, amenazas = vm.amenazas, cargando = vm.cargando,
                         error = vm.errorServidor, onEscanearVinculo = { escanearQr(true) }, onRefrescar = vm::refrescar,
-                        onAbrirCorreo = vm::abrirCorreo, onDesvincular = vm::desvincular,
+                        onAbrirCorreo = vm::abrirCorreo, onDesvincular = vm::desvincular, onIrA = { vm.pestana = it },
                     )
                     Pestana.REVISAR -> PantallaRevisar(
                         entrada = vm.entrada, onEntrada = { vm.entrada = it }, revisando = vm.revisando, aviso = vm.avisoRevision,

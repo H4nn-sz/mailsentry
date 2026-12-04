@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>MailSentry · Protección contra phishing y malware para empresas</title>
-  <meta name="description" content="MailSentry vigila el correo de tu empresa: detecta phishing, fraude del CEO, facturas falsas y adjuntos con virus, y revisa cualquier archivo antes de abrirlo. Hecho para MYPEs peruanas.">
+  <title>MailSentry · Antiphishing y antivirus para tu empresa y tu celular</title>
+  <meta name="description" content="MailSentry frena el phishing y los virus: vigila el correo de tu empresa y revisa cada archivo con Microsoft Defender, MalwareBazaar y VirusTotal. Y gratis en tu celular Android: revisa enlaces de WhatsApp y SMS, archivos y llamadas, sin cuenta ni rastreo.">
   <link rel="icon" href="recursos/icono.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="estilos.css?v=7">
+  <link rel="stylesheet" href="estilos.css?v=8">
 </head>
 <body>
 <!--
@@ -18,33 +18,33 @@
 <header class="nav">
   <a class="nav-marca" href="#inicio"><img src="recursos/logo.svg" alt="" width="46" height="28">MailSentry</a>
   <nav aria-label="Secciones">
-    <a href="#como-funciona">Cómo funciona</a>
-    <a href="#que-detecta">Qué detecta</a>
-    <a href="#asistente">Asistente IA</a>
-    <a href="#movil">App móvil</a>
+    <a href="#como-funciona">Empresas</a>
+    <a href="#antivirus">Antivirus</a>
+    <a href="#personal">App para tu celular</a>
     <a href="#planes">Planes</a>
     <a href="#preguntas">Preguntas</a>
   </nav>
-  <a class="boton boton-claro" href="#contacto">Solicitar demo</a>
+  <a class="boton boton-claro" href="#descargar">Descargar app</a>
 </header>
 
 <main id="inicio">
   <section class="hero">
     <div class="hero-texto">
-      <div class="etiqueta">Ciberseguridad para MYPEs</div>
-      <h1>Vigilamos el correo de tu empresa para que <span class="resalte">nadie caiga</span> en phishing.</h1>
-      <p class="hero-sub">MailSentry revisa cada correo que llega y detecta fraudes del CEO, facturas falsas, robos de
-        contraseñas y suplantaciones de bancos, SUNAT o couriers, antes de que alguien haga clic o transfiera dinero.</p>
+      <div class="etiqueta">Antiphishing y antivirus</div>
+      <h1>Frena el phishing y los virus <span class="resalte">antes del clic</span>.</h1>
+      <p class="hero-sub">En tu empresa, MailSentry vigila cada correo y revisa cada archivo con varios antivirus a la vez.
+        En tu celular, la app gratuita te dice si un enlace de WhatsApp, un archivo o una llamada es una estafa,
+        sin cuentas ni rastreo.</p>
       <div class="hero-acciones">
-        <a class="boton boton-claro" href="#contacto">Solicitar demo gratuita</a>
-        <a class="boton" href="#como-funciona">Ver cómo funciona</a>
+        <a class="boton boton-claro" href="#contacto">Demo para mi empresa</a>
+        <a class="boton boton-calor" href="#descargar">Descargar gratis para Android</a>
       </div>
       <ul class="hero-puntos">
-        <li>Explica en español por qué un correo es peligroso</li>
-        <li>Antivirus de adjuntos y archivos: Microsoft Defender, MalwareBazaar y VirusTotal en una sola revisión</li>
-        <li>Asistente con IA privada: responde dudas en segundos, sin enviar tus correos a internet</li>
-        <li>Se conecta en un minuto: solo escribes tu correo</li>
-        <li>Muestra desde qué país atacan a tu empresa y arma el reporte para gerencia</li>
+        <li>Detecta fraude del CEO, facturas falsas y suplantaciones de bancos, SUNAT o couriers</li>
+        <li>Antivirus: Microsoft Defender, MalwareBazaar y VirusTotal en una sola revisión</li>
+        <li>App para el celular: enlaces, mensajes, códigos QR, APK falsos y llamadas Wangiri</li>
+        <li>Explica en español por qué algo es peligroso y qué hacer</li>
+        <li>Privado: la IA corre en tu equipo y la app revisa todo dentro del celular</li>
       </ul>
     </div>
     <div class="hero-visual" aria-hidden="true">
@@ -56,6 +56,25 @@
   <section class="franja" aria-label="Amenazas que reconoce">
     <span>Detecta suplantaciones de</span>
     <b>BCP</b><b>Interbank</b><b>BBVA</b><b>Yape</b><b>SUNAT</b><b>Microsoft 365</b><b>Olva · DHL · Serpost</b><b>y tu propia gerencia</b>
+  </section>
+
+  <section class="seccion" id="para-quien">
+    <div class="rejilla dos caminos">
+      <a class="tarjeta camino" href="#como-funciona">
+        <span class="camino-etq">Para tu empresa</span>
+        <h3>Correo vigilado y antivirus de adjuntos</h3>
+        <p>MailSentry se instala en una PC de la empresa, revisa todos los buzones y alerta al equipo. Panel, reporte
+          para gerencia y asistente con IA privada.</p>
+        <span class="camino-accion">Ver cómo funciona →</span>
+      </a>
+      <a class="tarjeta camino camino-personal" href="#personal">
+        <span class="camino-etq">Para ti · gratis</span>
+        <h3>Tu celular protegido contra estafas</h3>
+        <p>La app revisa enlaces y mensajes de WhatsApp y SMS, archivos y llamadas. Sin crear cuenta, sin anuncios y sin
+          enviar tus datos a nadie.</p>
+        <span class="camino-accion">Conocer la app →</span>
+      </a>
+    </div>
   </section>
 
   <section class="seccion" id="riesgos">
@@ -130,13 +149,48 @@
     <div class="rejilla tres caracteristicas">
       <div><h3>Dominios imitados</h3><p>Reconoce dominios como <code>tuempresa-pe.com</code>, <code>micros0ft</code> o letras de otros alfabetos que parecen iguales.</p></div>
       <div><h3>Enlaces engañosos</h3><p>Texto que muestra un banco pero lleva a otro sitio, acortadores, páginas en hosting gratuito y listas públicas de phishing.</p></div>
-      <div><h3>Antivirus de adjuntos</h3><p>Cada adjunto se revisa con Microsoft Defender y su huella en MalwareBazaar y VirusTotal. Además detecta programas disfrazados de factura, macros, ZIP con contraseña y páginas falsas de inicio de sesión.</p></div>
-      <div><h3>Revisa cualquier archivo</h3><p>¿Llegó por WhatsApp o en una USB? Súbelo al panel antes de abrirlo: se revisa con todos los motores y nunca se ejecuta ni se guarda.</p></div>
       <div><h3>Inteligencia artificial</h3><p>Entiende el significado del correo (no solo palabras clave) y aprende de los correos que tu equipo confirma.</p></div>
       <div><h3>Reporte para gerencia</h3><p>Cuántos ataques llegaron, desde qué país (en un globo interactivo), a quién y qué hacer: verificación de pagos, MFA, capacitación.</p></div>
-      <div><h3>Inteligencia de amenazas</h3><p>VirusTotal y las bases de abuse.ch (MalwareBazaar y URLhaus) para dominios, enlaces que descargan virus y adjuntos. Envía solo el dominio y la huella del archivo, nunca el correo.</p></div>
       <div><h3>Pagos y billeteras peruanas</h3><p>Distingue los correos reales de Yape, Plin, BCP o Mercado Pago de sus imitaciones, para no alarmar por cada boletín.</p></div>
       <div><h3>Seguro por diseño</h3><p>Contraseñas y claves cifradas con el cifrado de Windows (DPAPI): copiadas a otra PC no sirven. Bloqueo de intentos de acceso, roles con auditoría y ninguna clave visible en el navegador.</p></div>
+    </div>
+  </section>
+
+  <section class="seccion" id="antivirus">
+    <div class="seccion-cabeza">
+      <div class="etiqueta">Antivirus</div>
+      <h2>Cuatro motores revisan cada archivo antes de que lo abras</h2>
+      <p>Los adjuntos del correo se revisan solos, apenas llegan. Cualquier otro archivo (recibido por WhatsApp, traído en
+        una USB o descargado) se sube al panel o se comparte desde el celular. Nunca se ejecuta ni se guarda.</p>
+    </div>
+    <div class="demo-deteccion">
+      <div class="archivo-ejemplo">
+        <div class="archivo-icono" aria-hidden="true">PDF</div>
+        <div>
+          <b class="archivo-nombre">Factura_0425.pdf<span>.exe</span></b>
+          <span class="archivo-meta">48 KB · adjunto de «Factura pendiente N° 0425»</span>
+        </div>
+        <p>Parece una factura en PDF, pero la extensión real está escondida al final del nombre. Si alguien lo abre en
+          Windows, se ejecuta un programa.</p>
+      </div>
+      <div class="resultado">
+        <div class="resultado-cab"><div><div class="etiqueta">Resultado del antivirus</div><div class="puntaje">4<small>/4 motores</small></div></div><span class="sello">✕ Peligroso · Troyano</span></div>
+        <ul class="motores">
+          <li><b>Microsoft Defender</b><span>Trojan:Win32/AgentTesla</span><em class="m-amenaza">Malware</em></li>
+          <li><b>MalwareBazaar</b><span>Huella registrada como AgentTesla</span><em class="m-amenaza">Malware</em></li>
+          <li><b>VirusTotal</b><span>41 de 72 antivirus lo detectan</span><em class="m-amenaza">Malware</em></li>
+          <li><b>Análisis de MailSentry</b><span>Programa de Windows disfrazado de PDF (doble extensión)</span><em class="m-amenaza">Peligroso</em></li>
+        </ul>
+        <p class="nota-pie">Ejemplo ilustrativo. Defender detecta en las pruebas automáticas el archivo de prueba estándar EICAR.</p>
+      </div>
+    </div>
+    <div class="rejilla tres caracteristicas">
+      <div><h3>Adjuntos, sin hacer nada</h3><p>Cada adjunto que llega al correo pasa por el antivirus. Si es peligroso, el correo se marca y el equipo recibe la alerta antes de abrirlo.</p></div>
+      <div><h3>Cualquier archivo, a pedido</h3><p>Desde el panel o desde la app del celular: ZIP, PDF, Office con macros, APK o programas. Hasta 32 MB.</p></div>
+      <div><h3>Lo que el nombre esconde</h3><p>Reconoce el tipo real del archivo por su contenido: programas disfrazados de factura, macros, ZIP con contraseña y páginas falsas de inicio de sesión.</p></div>
+      <div><h3>Tu archivo no sale</h3><p>Defender revisa el archivo dentro de tu PC. A MalwareBazaar y VirusTotal solo viaja su huella (SHA-256), nunca el archivo ni el correo.</p></div>
+      <div><h3>Enlaces que descargan virus</h3><p>URLhaus y VirusTotal reconocen las direcciones que reparten malware, además de las listas públicas de phishing.</p></div>
+      <div><h3>No reemplaza, suma</h3><p>Aprovecha el Defender que ya trae Windows y le agrega bases de malware real y una explicación en español de qué hacer.</p></div>
     </div>
   </section>
 
@@ -161,27 +215,41 @@
     </div>
   </section>
 
-  <section class="seccion" id="movil">
+  <section class="seccion" id="personal">
     <div class="seccion-cabeza">
-      <div class="etiqueta">App para Android</div>
-      <h2>La protección también en el celular</h2>
-      <p>En una MYPE las estafas llegan tanto por WhatsApp, SMS y llamadas como por correo. MailSentry Mobile se vincula
-        con el servidor de tu empresa escaneando un código QR y lleva el panel al bolsillo de cada trabajador.</p>
+      <div class="etiqueta">MailSentry Mobile · uso personal</div>
+      <h2>Gratis para ti y tu familia. <span class="resalte">Sin cuenta, sin anuncios, sin rastreo.</span></h2>
+      <p>Las estafas que más dinero quitan llegan por WhatsApp, SMS y llamadas: «tu cuenta fue bloqueada», el comprobante
+        de Yape que en realidad es una app, la llamada perdida del extranjero. La app las revisa dentro de tu celular. No
+        necesitas una empresa ni registrarte.</p>
     </div>
-    <div class="movil-demo">
-      <img src="recursos/app-revisar.png" alt="La app marca como phishing un enlace que imita al BCP" width="300" height="650" loading="lazy">
-      <div class="rejilla dos">
-        <div class="tarjeta"><h3>¿Es seguro este enlace?</h3><p>Pega o comparte desde WhatsApp un mensaje, un enlace o un código QR: detecta
-          marcas imitadas y dominios engañosos, incluso sin internet.</p></div>
-        <div class="tarjeta"><h3>Antivirus de archivos</h3><p>Reconoce APK y programas disfrazados de PDF y, con la empresa vinculada,
-          los revisa con Microsoft Defender, MalwareBazaar y VirusTotal. Nunca los abre.</p></div>
-        <div class="tarjeta"><h3>Llamadas</h3><p>Muestra de qué país viene cada número y silencia el Wangiri (llamadas perdidas de
-          cobro internacional). Tus contactos nunca salen del teléfono.</p></div>
-        <div class="tarjeta"><h3>Amenazas y asistente</h3><p>Los correos peligrosos de la empresa y el asistente con IA local, en el celular.
-          Cada celular tiene su propia llave, que se revoca desde el panel.</p></div>
+    <div class="telefonos" aria-label="Pantallas de la app">
+      <figure><img src="recursos/app-enlace.jpg" alt="Un enlace que imita al BCP, marcado como phishing" width="300" height="650" loading="lazy"><figcaption>Enlace falso del BCP</figcaption></figure>
+      <figure class="telefono-centro"><img src="recursos/app-inicio.jpg" alt="Pantalla de inicio de la app: revisar enlaces, archivos y llamadas" width="300" height="650" loading="lazy"><figcaption>Tu protección personal</figcaption></figure>
+      <figure><img src="recursos/app-archivo.jpg" alt="Un comprobante de Yape que en realidad es una app de Android, marcado como peligroso" width="300" height="650" loading="lazy"><figcaption>«Comprobante» que es una app</figcaption></figure>
+    </div>
+    <div class="rejilla cuatro funciones">
+      <div class="tarjeta"><div class="icono">⌁</div><h3>Enlaces y mensajes</h3><p>Pega o comparte desde WhatsApp un mensaje, un enlace o un código QR. Reconoce imitaciones de 40 marcas como BCP, Yape, SUNAT o Netflix.</p></div>
+      <div class="tarjeta"><div class="icono">▣</div><h3>Archivos y APK falsos</h3><p>Descubre el «comprobante», la «foto» o la «factura» que en realidad es una app o un programa. Nunca abre ni instala nada.</p></div>
+      <div class="tarjeta"><div class="icono">☏</div><h3>Llamadas</h3><p>Te dice de qué país llama cada número desconocido y silencia el Wangiri: llamadas perdidas que cobran si las devuelves.</p></div>
+      <div class="tarjeta"><div class="icono">◎</div><h3>Privada de verdad</h3><p>Todo se revisa en el teléfono. No pide cuenta, no tiene anuncios, no sube tus contactos ni lo que revisas, y no se respalda en la nube.</p></div>
+    </div>
+    <div class="descarga" id="descargar">
+      <div>
+        <h3>Descárgala gratis</h3>
+        <ol>
+          <li>Descarga el archivo en tu celular Android.</li>
+          <li>Ábrelo y permite «instalar apps desconocidas» cuando Android lo pida.</li>
+          <li>En <b>Llamadas</b>, activa el identificador de llamadas.</li>
+        </ol>
+        <p class="nota-pie">Android 10 o superior · menos de 5 MB · código abierto en GitHub. Por ahora no hay versión para iPhone.</p>
+      </div>
+      <div class="descarga-acciones">
+        <a class="boton boton-calor boton-grande" href="https://github.com/H4nn-sz/mailsentry/releases/latest">Descargar para Android</a>
+        <p class="nota-pie">¿Tu empresa usa MailSentry? Vincula la app con un código QR y además verás las amenazas del correo,
+          revisarás archivos con los cuatro motores y usarás el asistente.</p>
       </div>
     </div>
-    <p class="nota-pie" style="margin-top:16px">Android 10 o superior. <a href="https://github.com/H4nn-sz/mailsentry/releases/latest">Descargar el APK</a>.</p>
   </section>
 
   <section class="seccion" id="numeros">
@@ -194,10 +262,11 @@
       <div class="tarjeta"><span class="cifra">130/130</span><p>ataques simulados detectados</p></div>
       <div class="tarjeta"><span class="cifra">0</span><p>falsos positivos en la simulación</p></div>
       <div class="tarjeta"><span class="cifra">&lt; 15 s</span><p>por respuesta del asistente con IA local</p></div>
-      <div class="tarjeta"><span class="cifra">120+</span><p>pruebas automáticas en cada cambio</p></div>
+      <div class="tarjeta"><span class="cifra">140+</span><p>pruebas automáticas en el servidor y la app</p></div>
     </div>
     <p class="nota-pie" style="margin-top:16px">Construido en Python (Flask, SQLAlchemy), con IA semántica ONNX, un modelo de
-      lenguaje local (Qwen3 vía Ollama), Microsoft Defender y las APIs de VirusTotal y abuse.ch. Código abierto en
+      lenguaje local (Qwen3 vía Ollama), Microsoft Defender y las APIs de VirusTotal y abuse.ch. La app, en Kotlin con
+      Jetpack Compose. Código abierto en
       <a href="https://github.com/H4nn-sz/mailsentry">GitHub</a>.</p>
   </section>
 
@@ -205,9 +274,16 @@
     <div class="seccion-cabeza">
       <div class="etiqueta">Planes</div>
       <h2>Elige cómo empezar</h2>
-      <p>Precios claros, por buzón protegido. Todos los montos son más IGV.</p>
+      <p>Para ti, gratis. Para tu empresa, precios claros por buzón protegido (más IGV).</p>
     </div>
-    <div class="rejilla tres planes">
+    <div class="rejilla cuatro planes">
+      <article class="tarjeta plan">
+        <h3>Personal</h3>
+        <p class="plan-desc">Tu celular, protegido.</p>
+        <div class="precio"><span class="monto">Gratis</span><span class="periodo">app para Android</span></div>
+        <ul><li>Enlaces, mensajes y códigos QR</li><li>Archivos y APK disfrazados</li><li>Identificador de llamadas y Wangiri</li><li>Sin cuenta, sin anuncios</li></ul>
+        <a class="boton" href="#descargar">Descargar</a>
+      </article>
       <article class="tarjeta plan">
         <h3>Diagnóstico</h3>
         <p class="plan-desc">Para saber cuánto riesgo tienes hoy.</p>
@@ -221,7 +297,7 @@
         <p class="plan-desc">Vigilancia permanente del correo.</p>
         <div class="precio"><span class="monto">S/ 12</span><span class="periodo">por buzón al mes · mínimo S/ 120</span></div>
         <div class="promo"><b>Lanzamiento:</b> implementación <s>S/ 350</s> <b>gratis</b> para las 5 primeras empresas</div>
-        <ul><li>Monitoreo automático de tus buzones</li><li>Alertas inmediatas de amenazas críticas</li><li>Antivirus de adjuntos y de archivos sueltos</li><li>Panel con globo de ataques e historial</li><li>Reporte ejecutivo mensual</li><li>Soporte y ajustes incluidos</li></ul>
+        <ul><li>Monitoreo automático de tus buzones</li><li>Antivirus de adjuntos y de archivos sueltos</li><li>Alertas inmediatas de amenazas críticas</li><li>App del celular vinculada para todo el equipo</li><li>Panel con globo de ataques y reporte mensual</li><li>Soporte y ajustes incluidos</li></ul>
         <a class="boton boton-claro" href="#contacto">Solicitar demo</a>
       </article>
       <article class="tarjeta plan">
@@ -241,6 +317,9 @@
       <details><summary>¿Leen mis correos?</summary><p>El análisis es automático y MailSentry funciona en una PC de tu empresa: los correos se guardan ahí solo para mostrar el panel y servir de evidencia. La contraseña del correo también queda solo en esa PC.</p></details>
       <details><summary>¿La IA manda mis correos a internet?</summary><p>No. La IA del asistente corre en la misma PC (con Ollama), así que el contenido de los correos nunca se envía a ChatGPT ni a otro servicio. Lo único que sale, si activas VirusTotal, es el dominio de un enlace y la huella de un adjunto dudoso.</p></details>
       <details><summary>¿Con qué correo funciona?</summary><p>Gmail y Google Workspace, Microsoft 365 / Outlook empresarial, Yahoo, iCloud, Zoho y el correo de hosting con cPanel u otros servidores IMAP. Los Outlook.com y Hotmail personales no, porque Microsoft ya no permite que otros programas los lean; para esos casos puedes analizar correos sueltos desde el panel.</p></details>
+      <details><summary>¿La app del celular es gratis? ¿Qué datos recoge?</summary><p>Es gratis y no recoge nada. No pide crear cuenta, no tiene anuncios y, si no la vinculas a una empresa, no se conecta a ningún servidor: enlaces, archivos y llamadas se revisan dentro del teléfono. Tus contactos solo se consultan en el celular para no avisarte de números conocidos, y nunca se suben. Tampoco se guardan copias en la nube.</p></details>
+      <details><summary>¿Necesito una empresa para usar la app?</summary><p>No. Funciona sola para uso personal. Si tu empresa usa MailSentry, puedes vincularla con un código QR y además ver las amenazas del correo, revisar archivos con los cuatro motores de antivirus y usar el asistente.</p></details>
+      <details><summary>¿Por qué la app no está en Play Store?</summary><p>Por ahora se descarga desde GitHub, donde está publicado su código. Android te pedirá permitir la instalación la primera vez. Es lo mismo que la app te advierte con otros APK: instala solo lo que descargues de la fuente oficial, en este caso el enlace de esta página.</p></details>
       <details><summary>¿Reemplaza a mi antivirus?</summary><p>No, lo complementa. Windows ya trae Microsoft Defender y MailSentry lo aprovecha para revisar cada adjunto antes de que alguien lo abra, junto con bases de malware y su propio análisis. Lo que agrega es frenar la amenaza en el correo, donde empiezan casi todos los ataques, y explicarla en español.</p></details>
       <details><summary>¿Dónde quedan mis contraseñas y claves?</summary><p>Solo en la PC donde instalas MailSentry y cifradas con el cifrado de Windows, atado a esa cuenta. Nunca se muestran completas en el panel ni viajan al navegador. Las claves de VirusTotal o abuse.ch son de tu empresa, a tu nombre.</p></details>
       <details><summary>¿Mis empleados tienen que hacer algo?</summary><p>No. Siguen usando su correo normal. Opcionalmente pueden reenviar correos dudosos a un buzón de reportes para que se analicen.</p></details>
@@ -251,7 +330,8 @@
   <section class="seccion contacto" id="contacto">
     <img class="contacto-ojo" src="recursos/logo.svg" alt="" width="160" height="96">
     <h2>¿Quieres saber cuánto phishing recibe tu empresa?</h2>
-    <p>Agenda una demo gratuita de 20 minutos con datos de ejemplo, o pide un diagnóstico de tus correos.</p>
+    <p>Agenda una demo gratuita de 20 minutos con datos de ejemplo, o pide un diagnóstico de tus correos.
+      Y si solo quieres proteger tu celular, <a href="#descargar">descarga la app gratis</a>.</p>
     <div class="hero-acciones centrado">
       <!-- PERSONALIZAR: cuando haya correo y WhatsApp reales, agregar aquí sus botones
            (mailto:... y https://wa.me/51XXXXXXXXX). Nunca dejar números de ejemplo publicados. -->

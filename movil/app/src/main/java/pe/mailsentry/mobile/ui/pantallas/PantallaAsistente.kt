@@ -52,8 +52,9 @@ fun PantallaAsistente(chat: List<MensajeChat>, preguntando: Boolean, vinculado: 
             Tarjeta {
                 Titulo("Asistente de seguridad", if (vinculado)
                     "Responde con lo que MailSentry sabe de los correos de su empresa. La IA corre en el servidor de su empresa: nada va a ChatGPT."
-                else "Vincule el celular con su empresa para usar el asistente.")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                else "El asistente usa la IA privada del servidor de su empresa. Si su empresa usa MailSentry, vincule el celular desde Inicio. " +
+                    "Mientras tanto, la pestaña Revisar le dice si un enlace, mensaje o archivo es peligroso.")
+                if (vinculado) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SUGERENCIAS.forEach { s -> AssistChip(onClick = { onPreguntar(s) }, label = { Text(s, fontSize = 12.sp) }) }
                 }
             }
@@ -75,7 +76,7 @@ fun PantallaAsistente(chat: List<MensajeChat>, preguntando: Boolean, vinculado: 
                 Text("  Pensando (hasta 15 segundos)…", color = TextoSecundario, fontSize = 13.sp)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (vinculado) Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(texto, { texto = it }, Modifier.weight(1f), placeholder = { Text("Escriba su pregunta") }, maxLines = 4)
             IconButton(onClick = { onPreguntar(texto); texto = "" }, enabled = texto.isNotBlank() && !preguntando) {
                 Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = NaranjaAcento)

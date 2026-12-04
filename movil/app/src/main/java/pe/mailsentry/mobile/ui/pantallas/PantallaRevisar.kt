@@ -97,8 +97,9 @@ fun PantallaRevisar(
         }
         telefono?.let { t ->
             val veredicto = when (t.nivelRiesgo) {
-                NivelRiesgo.PELIGROSO -> "phishing"
-                NivelRiesgo.SOSPECHOSO, NivelRiesgo.INFORMATIVO -> "sospechoso"
+                NivelRiesgo.PELIGROSO -> "peligroso"
+                NivelRiesgo.SOSPECHOSO -> "sospechoso"
+                NivelRiesgo.INFORMATIVO -> "informativo"
                 NivelRiesgo.SEGURO -> "legitimo"
             }
             TarjetaResultado(veredicto, t.titular, t.subtitulo, t.recomendacion, emptyList(),

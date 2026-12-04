@@ -5,6 +5,11 @@ lo que llega por WhatsApp, SMS y llamadas: ahí es donde más se estafa a las MY
 
 **Descarga:** [última versión (APK)](https://github.com/H4nn-sz/mailsentry/releases/latest). Requiere Android 10 o superior.
 
+**Dos usos:**
+
+- **Personal (gratis):** funciona sola, sin cuenta, sin anuncios y sin conectarse a ningún servidor. Todo se revisa dentro del teléfono.
+- **Con una empresa:** se vincula al servidor MailSentry de la empresa con un QR y suma las amenazas del correo, el antivirus completo y el asistente.
+
 ## Qué hace
 
 | Pestaña | Sin vincular (funciona sin internet) | Vinculada al servidor de la empresa |

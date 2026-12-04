@@ -8,8 +8,8 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// Firma de la versión publicada: los datos viven fuera del repositorio (firma.properties + .jks, ignorados por git).
-// Sin ellos, el APK de release se firma con la clave de depuración (sirve para probar, no para publicar).
+// Firma de la versiÃ³n publicada: los datos viven fuera del repositorio (firma.properties + .jks, ignorados por git).
+// Sin ellos, el APK de release se firma con la clave de depuraciÃ³n (sirve para probar, no para publicar).
 val firma = Properties().apply {
     val archivo = rootProject.file("firma.properties")
     if (archivo.exists()) archivo.inputStream().use { load(it) }
@@ -23,8 +23,8 @@ android {
         applicationId = "pe.mailsentry.mobile"
         minSdk = 29 // Android 10+: CallScreeningService nativo moderno
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -85,7 +85,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.icons.extended)
 
-    // Identificación offline de números (país, operador, tipo de línea)
+    // IdentificaciÃ³n offline de nÃºmeros (paÃ­s, operador, tipo de lÃ­nea)
     implementation(libs.google.libphonenumber)
     implementation(libs.google.libphonenumber.geocoder)
     implementation(libs.google.libphonenumber.carrier)
@@ -95,11 +95,11 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // Conexión con el servidor MailSentry de la empresa
+    // ConexiÃ³n con el servidor MailSentry de la empresa
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
 
-    // Lector de códigos QR (vincular la app y revisar QR sospechosos)
+    // Lector de cÃ³digos QR (vincular la app y revisar QR sospechosos)
     implementation(libs.zxing.android.embedded)
 
     testImplementation(libs.junit)
