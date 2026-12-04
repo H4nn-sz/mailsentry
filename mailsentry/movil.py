@@ -17,7 +17,7 @@ from urllib.parse import quote, urlsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .db import Dispositivo
+from .db import Dispositivo, NumeroEmpresa
 from .util import ahora
 
 PREFIJO_TOKEN = "msm_"  # reconocible si alguien lo pega por error en un chat o en un repositorio
@@ -77,6 +77,71 @@ def url_sugerida(url_actual: str, puerto: int) -> str:
 
 def enlace_vinculacion(servidor: str, token: str) -> str:
     return f"mailsentry://vincular?s={quote(servidor, safe='')}&t={quote(token, safe='')}"
+
+
+#: Con cuántos reportes del equipo un número desconocido pasa a bloquearse (antes solo se silencia).
+REPORTES_PARA_BLOQUEAR = 2
+
+
+def normalizar_numero(numero: str, pais: str = "PE") -> str | None:
+    """Número en formato internacional E.164 (+51987654321), o None si no es un teléfono válido."""
+    try:
+        import phonenumbers
+
+        proto = phonenumbers.parse(str(numero or "").strip(), pais)
+    except Exception:
+        return None
+    if not phonenumbers.is_possible_number(proto):
+        return None
+    return phonenumbers.format_number(proto, phonenumbers.PhoneNumberFormat.E164)
+
+
+def numero_a_dict(n: NumeroEmpresa) -> dict:
+    return {"numero": n.numero_e164, "tipo": n.tipo, "nombre": n.nombre, "reportes": n.reportes,
+            "bloquear": n.tipo == "estafa" and n.reportes >= REPORTES_PARA_BLOQUEAR}
+
+
+def guardar_numero(s: Session, numero: str, tipo: str, nombre: str, autor: str) -> NumeroEmpresa | None:
+    """Alta o cambio desde el panel. Un número confiable deja de figurar como estafa y viceversa."""
+    e164 = normalizar_numero(numero)
+    if e164 is None or tipo not in ("confiable", "estafa"):
+        return None
+    n = s.scalar(select(NumeroEmpresa).where(NumeroEmpresa.numero_e164 == e164))
+    if n is None:
+        n = NumeroEmpresa(numero_e164=e164, tipo=tipo, reportes=0, creado_por=autor[:120])
+        s.add(n)
+    n.tipo = tipo
+    n.nombre = nombre.strip()[:120]
+    n.reportes = max(n.reportes, REPORTES_PARA_BLOQUEAR) if tipo == "estafa" else 0
+    n.actualizado_en = ahora()
+    s.flush()
+    return n
+
+
+def reportar_numero(s: Session, numero: str, motivo: str, autor: str) -> NumeroEmpresa | None:
+    """Un empleado reporta una llamada de estafa desde su celular. No pisa un número que la empresa marcó como confiable."""
+    e164 = normalizar_numero(numero)
+    if e164 is None:
+        return None
+    n = s.scalar(select(NumeroEmpresa).where(NumeroEmpresa.numero_e164 == e164))
+    if n is None:
+        n = NumeroEmpresa(numero_e164=e164, tipo="estafa", reportes=0, nombre=motivo.strip()[:120] or "Reportado por el equipo",
+                          creado_por=autor[:120])
+        s.add(n)
+    if n.tipo == "estafa":
+        n.reportes += 1
+        n.actualizado_en = ahora()
+    s.flush()
+    return n
+
+
+def directorio(s: Session) -> list[NumeroEmpresa]:
+    return list(s.scalars(select(NumeroEmpresa).order_by(NumeroEmpresa.tipo, NumeroEmpresa.nombre)))
+
+
+def buscar_numero(s: Session, numero: str) -> NumeroEmpresa | None:
+    e164 = normalizar_numero(numero)
+    return s.scalar(select(NumeroEmpresa).where(NumeroEmpresa.numero_e164 == e164)) if e164 else None
 
 
 def qr_svg(texto: str) -> str:

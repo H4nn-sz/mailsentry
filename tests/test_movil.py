@@ -86,6 +86,33 @@ class TestMovil(unittest.TestCase):
         r = api.post("/api/v1/asistente", headers=cab, json={"pregunta": "¿qué es el phishing?", "ia": False})
         self.assertTrue(r.get_json()["respuesta"])
 
+        # Directorio telefónico de la empresa: confiable desde el panel, estafa reportada desde el celular
+        r = c.post("/celulares/numeros", data={"_csrf": token, "numero": "987 654 321", "nombre": "Gerencia",
+                                                "tipo": "confiable"}, follow_redirects=True)
+        self.assertIn("+51987654321", r.get_data(as_text=True))
+        self.assertIn("Escriba un número válido", c.post("/celulares/numeros", data={
+            "_csrf": token, "numero": "hola", "tipo": "estafa"}, follow_redirects=True).get_data(as_text=True))
+
+        tel = api.post("/api/v1/verificar-telefono", headers=cab, json={"numero": "+51 987 654 321"}).get_json()
+        self.assertEqual(tel["empresa"]["nombre"], "Gerencia")
+        self.assertEqual(tel["veredicto"], "seguro")
+
+        r1 = api.post("/api/v1/telefonos/reportar", headers=cab, json={"numero": "+51 912 345 678", "motivo": "Falso BCP"})
+        self.assertEqual(r1.get_json(), {"numero": "+51912345678", "tipo": "estafa", "nombre": "Falso BCP",
+                                         "reportes": 1, "bloquear": False})
+        r2 = api.post("/api/v1/telefonos/reportar", headers=cab, json={"numero": "912345678"}).get_json()
+        self.assertTrue(r2["bloquear"])  # segundo reporte: se rechaza en todos los celulares
+        tel = api.post("/api/v1/verificar-telefono", headers=cab, json={"numero": "912345678"}).get_json()
+        self.assertEqual(tel["veredicto"], "peligroso")
+        # Un reporte no pisa un número que la empresa marcó como confiable
+        self.assertEqual(api.post("/api/v1/telefonos/reportar", headers=cab,
+                                  json={"numero": "987654321"}).get_json()["tipo"], "confiable")
+        self.assertEqual(api.post("/api/v1/telefonos/reportar", headers=cab, json={"numero": "abc"}).status_code, 400)
+
+        numeros = {n["numero"]: n for n in api.get("/api/v1/telefonos", headers=cab).get_json()["numeros"]}
+        self.assertEqual(set(numeros), {"+51987654321", "+51912345678"})
+        self.assertIn("Falso BCP", c.get("/celulares").get_data(as_text=True))
+
         # Desvincular: la llave deja de servir al instante
         with db.sesion() as s:
             dispositivo_id = s.query(Dispositivo).one().id

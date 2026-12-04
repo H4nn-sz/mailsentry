@@ -475,8 +475,11 @@ def _datos_celulares() -> dict:
         filas = s.execute(consulta.where(Dispositivo.activo.is_(True)).order_by(Dispositivo.creado_en.desc())).all()
         dispositivos = [{"id": d.id, "nombre": d.nombre, "usuario": u, "creado_en": d.creado_en,
                          "ultimo_uso": d.ultimo_uso} for d, u in filas]
+        numeros = [{"id": n.id, **movil.numero_a_dict(n), "creado_por": n.creado_por, "actualizado_en": n.actualizado_en}
+                   for n in movil.directorio(s)]
     return {"dispositivos": dispositivos, "servidor": movil.url_sugerida(request.host_url, cfg().puerto),
-            "solo_este_equipo": movil.es_local(cfg().host)}
+            "solo_este_equipo": movil.es_local(cfg().host), "numeros": numeros,
+            "reportes_para_bloquear": movil.REPORTES_PARA_BLOQUEAR}
 
 
 @bp.get("/celulares")
@@ -520,6 +523,40 @@ def revocar_celular(dispositivo_id: int):
         s.commit()
     flash("Celular desvinculado: ya no puede consultar MailSentry.", "ok")
     return redirect(url_for("panel.celulares"))
+
+
+@bp.post("/celulares/numeros")
+@requiere_rol("analista")
+def guardar_numero_empresa():
+    """Directorio telefónico de la empresa: números confiables (con nombre) o de estafa, para todos los celulares."""
+    from .. import movil
+
+    with db.sesion() as s:
+        n = movil.guardar_numero(s, request.form.get("numero", ""), request.form.get("tipo", ""),
+                                 request.form.get("nombre", ""), _usuario())
+        if n is None:
+            flash("Escriba un número válido, por ejemplo +51 987 654 321 o 01 311 9898.", "error")
+            return redirect(url_for("panel.celulares") + "#directorio")
+        registrar_evento(s, _usuario(), "numero_empresa", f"{n.tipo} {n.numero_e164}")
+        s.commit()
+        flash(f"Guardado: {n.numero_e164}. Los celulares lo reciben la próxima vez que abran la app.", "ok")
+    return redirect(url_for("panel.celulares") + "#directorio")
+
+
+@bp.post("/celulares/numeros/<int:numero_id>/quitar")
+@requiere_rol("analista")
+def quitar_numero_empresa(numero_id: int):
+    from ..db import NumeroEmpresa
+
+    with db.sesion() as s:
+        n = s.get(NumeroEmpresa, numero_id)
+        if n is None:
+            abort(404)
+        registrar_evento(s, _usuario(), "numero_empresa_quitado", n.numero_e164)
+        s.delete(n)
+        s.commit()
+    flash("Número quitado del directorio.", "ok")
+    return redirect(url_for("panel.celulares") + "#directorio")
 
 
 # ------------------------------------------------------------------ asistente de consultas (IA)

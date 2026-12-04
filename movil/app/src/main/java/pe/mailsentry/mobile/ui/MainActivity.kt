@@ -43,7 +43,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -174,8 +173,9 @@ class MainActivity : ComponentActivity() {
     private fun Aplicacion() {
         val app = application as MailSentryApp
         val bloqueados by app.repositorio.listaNegra().collectAsState(initial = emptyList())
+        val historial by app.repositorio.historial().collectAsState(initial = emptyList())
+        val totalDirectorio by app.repositorio.totalDirectorio().collectAsState(initial = 0)
         val avisos = remember { SnackbarHostState() }
-        val alcance = rememberCoroutineScope()
 
         LaunchedEffect(vm.mensaje) {
             vm.mensaje?.let { avisos.showSnackbar(it); vm.mensaje = null }
@@ -212,11 +212,15 @@ class MainActivity : ComponentActivity() {
                         enlace = vm.resultadoEnlace, archivo = vm.resultadoArchivo, telefono = vm.resultadoTelefono,
                         onRevisar = { vm.revisarTexto() }, onEscanearQr = { escanearQr(false) },
                         onElegirArchivo = { archivoLauncher.launch("*/*") },
+                        vinculado = vm.vinculado, onReportarNumero = { vm.reportarEstafa(it) },
                     )
                     Pestana.LLAMADAS -> PantallaLlamadas(
-                        tieneRol = tieneRol, bloqueados = bloqueados, onActivar = ::solicitarRol, onPermisos = ::solicitarPermisos,
-                        onBloquear = { alcance.launch { app.repositorio.agregarAListaNegra(it, "Bloqueado a mano") } },
-                        onQuitar = { alcance.launch { app.repositorio.quitarDeListaNegra(it) } },
+                        tieneRol = tieneRol, identificarTodas = vm.identificarTodas, rechazarWangiri = vm.rechazarWangiri,
+                        historial = historial, bloqueados = bloqueados, vinculado = vm.vinculado, empresa = vm.info?.empresa,
+                        totalDirectorio = totalDirectorio, onActivar = ::solicitarRol, onPermisos = ::solicitarPermisos,
+                        onIdentificarTodas = vm::cambiarIdentificarTodas, onRechazarWangiri = vm::cambiarRechazarWangiri,
+                        onReportar = { vm.reportarEstafa(it) }, onBloquear = { vm.bloquear(it) },
+                        onQuitar = { vm.quitarBloqueo(it) }, onBorrarHistorial = { vm.borrarHistorial() },
                     )
                     Pestana.ASISTENTE -> PantallaAsistente(vm.chat, vm.preguntando, vm.vinculado) { vm.preguntar(it) }
                 }

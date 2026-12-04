@@ -18,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import pe.mailsentry.mobile.datos.locales.LlamadaRegistrada
 import pe.mailsentry.mobile.datos.locales.NumeroBloqueado
 import pe.mailsentry.mobile.datos.remotos.Amenaza
 import pe.mailsentry.mobile.datos.remotos.InfoServidor
@@ -94,10 +95,25 @@ class CapturasTest {
 
     @Test
     fun llamadas() = capturar("5_llamadas", Pestana.LLAMADAS) {
-        PantallaLlamadas(true, listOf(
-            NumeroBloqueado("+2475012345", "Wangiri: Isla Ascensión", "alto"),
-            NumeroBloqueado("+51987654321", "Bloqueado a mano", "manual"),
-        ), {}, {}, {}, {})
+        val ahora = 1_764_800_000_000L
+        val min = 60_000L
+        PantallaLlamadas(
+            tieneRol = true, identificarTodas = true, rechazarWangiri = false,
+            historial = listOf(
+                LlamadaRegistrada(1, "+2475012345", "+2475012345", "🇦🇨", "Isla Ascensión", "", "Tarifa especial", "PELIGROSO",
+                    "Posible estafa Wangiri · 🇦🇨 Isla Ascensión", "", "silenciada", ahora - 4 * min),
+                LlamadaRegistrada(2, "+51014119898", "+5114119898", "🇵🇪", "Perú", "", "Línea fija", "SEGURO",
+                    "🏢 Banco · ejecutivo de cuenta", "", "permitida", ahora - 55 * min),
+                LlamadaRegistrada(3, "+51912345678", "+51912345678", "🇵🇪", "Perú", "Claro", "Línea móvil", "SEGURO",
+                    "🇵🇪 Perú", "", "permitida", ahora - 3 * 60 * min),
+                LlamadaRegistrada(4, "+12025550143", "+12025550143", "🇺🇸", "Estados Unidos", "", "Línea fija/móvil", "INFORMATIVO",
+                    "🇺🇸 Estados Unidos", "", "permitida", ahora - 26 * 60 * min),
+            ),
+            bloqueados = listOf(NumeroBloqueado("+51987650000", "Estafa reportada desde el celular", "manual")),
+            vinculado = true, empresa = "Comercial Ejemplo SAC", totalDirectorio = 12,
+            onActivar = {}, onPermisos = {}, onIdentificarTodas = {}, onRechazarWangiri = {}, onReportar = {},
+            onBloquear = {}, onQuitar = {}, onBorrarHistorial = {}, ahora = ahora,
+        )
     }
 
     @Test

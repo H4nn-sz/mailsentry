@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import pe.mailsentry.mobile.datos.locales.RegistroDatabase
 import pe.mailsentry.mobile.datos.locales.SentryDatabase
 import pe.mailsentry.mobile.datos.remotos.ClienteMailSentry
 import pe.mailsentry.mobile.datos.seguro.Boveda
@@ -36,9 +37,22 @@ class MailSentryApp : Application() {
         boveda = Boveda(this)
         baseDatos = SentryDatabase.obtenerInstancia(this)
         analizadorOffline = AnalizadorTelefonoOffline(this)
-        repositorio = ReputacionRepositorio(this, analizadorOffline, baseDatos.listaNegraDao()) { cliente() }
+        repositorio = ReputacionRepositorio(this, analizadorOffline, baseDatos.listaNegraDao(),
+            RegistroDatabase.obtener(this).registroDao()) { cliente() }
         crearCanalesNotificacion()
     }
+
+    private val ajustes by lazy { getSharedPreferences("mailsentry_ajustes", MODE_PRIVATE) }
+
+    /** Mostrar el identificador también en llamadas nacionales sin riesgo (como Truecaller). */
+    var identificarTodas: Boolean
+        get() = ajustes.getBoolean("identificar_todas", true)
+        set(valor) = ajustes.edit().putBoolean("identificar_todas", valor).apply()
+
+    /** Rechazar automáticamente las llamadas Wangiri (por defecto solo se silencian). */
+    var rechazarWangiri: Boolean
+        get() = ajustes.getBoolean("rechazar_wangiri", false)
+        set(valor) = ajustes.edit().putBoolean("rechazar_wangiri", valor).apply()
 
     private fun crearCanalesNotificacion() {
         val canal = NotificationChannel(

@@ -163,7 +163,11 @@ WhatsApp, SMS y llamadas. Se descarga desde
 - **Con la empresa:** amenazas de los correos, antivirus de archivos (Defender, MalwareBazaar,
   VirusTotal), revisión completa de enlaces y el asistente con la IA local.
 - **Sin conexión:** revisa enlaces, mensajes y QR (marcas imitadas, dominios engañosos), archivos y
-  APK disfrazados, e identifica llamadas Wangiri y números del extranjero.
+  APK disfrazados, e identifica cada llamada desconocida al estilo Truecaller (bandera, país, ciudad,
+  tipo de línea y operador), silencia el Wangiri y guarda un historial de 30 días.
+- **Directorio telefónico:** en **Celulares → Directorio telefónico** la empresa registra números
+  confiables, que aparecen con su nombre, y estafas, que se rechazan en todos los celulares. Los
+  empleados reportan estafas desde la app; con 2 reportes se bloquean para todos.
 
 Para usarla en la oficina, MailSentry debe escuchar en la red local (`host = "0.0.0.0"` en
 `config.toml`); desde fuera, con HTTPS. Detalles y compilación en [movil/README.md](movil/README.md).

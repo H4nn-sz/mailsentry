@@ -169,8 +169,40 @@ def verificar_telefono():
 
     from ..telefonia import inspeccionar_telefono
 
-    res = inspeccionar_telefono(numero)
-    return jsonify(res.a_dict()), 200
+    datos = inspeccionar_telefono(numero).a_dict()
+    with db.sesion() as s:
+        propio = movil.buscar_numero(s, numero)
+        datos["empresa"] = movil.numero_a_dict(propio) if propio else None
+    if propio and propio.tipo == "confiable":
+        datos.update(veredicto="seguro", nivel="bajo", puntaje=0,
+                     resumen=f"Número registrado por su empresa: {propio.nombre}.",
+                     recomendacion="Es un número conocido de su empresa.")
+    elif propio and propio.tipo == "estafa":
+        datos.update(veredicto="peligroso", nivel="critico", puntaje=max(int(datos.get("puntaje") or 0), 90),
+                     resumen=f"Reportado como estafa por su empresa ({propio.reportes} reporte(s)): {propio.nombre}.",
+                     recomendacion="No conteste ni devuelva la llamada, y no entregue datos ni códigos.")
+    return jsonify(datos), 200
+
+
+@bp.get("/telefonos")
+def telefonos():
+    """Directorio telefónico de la empresa: la app lo guarda para identificar llamadas aunque no haya conexión."""
+    with db.sesion() as s:
+        return jsonify(numeros=[movil.numero_a_dict(n) for n in movil.directorio(s)])
+
+
+@bp.post("/telefonos/reportar")
+def reportar_telefono():
+    payload = request.get_json(silent=True)
+    payload = payload if isinstance(payload, dict) else {}
+    with db.sesion() as s:
+        n = movil.reportar_numero(s, str(payload.get("numero") or ""), str(payload.get("motivo") or ""), g.api_usuario)
+        if n is None:
+            return jsonify(error="Número de teléfono no válido"), 400
+        datos = movil.numero_a_dict(n)
+        s.commit()
+    _registrar("telefono_reportado", datos["numero"])
+    return jsonify(datos), 200
 
 
 # ------------------------------------------------------------------ app MailSentry Mobile

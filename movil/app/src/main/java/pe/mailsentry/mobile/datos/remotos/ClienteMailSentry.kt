@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import pe.mailsentry.mobile.datos.locales.NumeroEmpresaLocal
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -143,6 +144,21 @@ class ClienteMailSentry(private val servidor: String, private val token: String)
 
     suspend fun verificarTelefono(numero: String): JSONObject =
         pedir(Request.Builder().url(url("verificar-telefono")).post(json(JSONObject().put("numero", numero))).build())
+
+    /** Directorio telefónico de la empresa (confiables con nombre y estafas reportadas). */
+    suspend fun telefonos(): List<NumeroEmpresaLocal> =
+        pedir(Request.Builder().url(url("telefonos")).build()).optJSONArray("numeros").objetos().map {
+            NumeroEmpresaLocal(it.optString("numero"), it.optString("tipo"), it.optString("nombre"),
+                it.optInt("reportes"), it.optBoolean("bloquear"))
+        }.filter { it.numeroE164.startsWith("+") }
+
+    /** Reporta un número de estafa: llega a todos los celulares de la empresa. */
+    suspend fun reportarTelefono(numero: String, motivo: String): NumeroEmpresaLocal {
+        val j = pedir(Request.Builder().url(url("telefonos/reportar"))
+            .post(json(JSONObject().put("numero", numero).put("motivo", motivo))).build())
+        return NumeroEmpresaLocal(j.optString("numero"), j.optString("tipo"), j.optString("nombre"),
+            j.optInt("reportes"), j.optBoolean("bloquear"))
+    }
 
     suspend fun antivirus(nombre: String, datos: ByteArray): ResultadoArchivo {
         val cuerpo = MultipartBody.Builder().setType(MultipartBody.FORM)

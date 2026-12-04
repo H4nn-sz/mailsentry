@@ -164,6 +164,26 @@ class Dispositivo(Base):
     ultimo_uso: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class NumeroEmpresa(Base):
+    """Directorio telefónico de la empresa, compartido con todos sus celulares vinculados.
+
+    - confiable: números propios o de proveedores conocidos («Gerencia», «Banco: ejecutivo de cuenta»).
+      La app los muestra con su nombre cuando llaman, como un identificador de llamadas.
+    - estafa: números que alguien del equipo reportó. Todos los celulares de la empresa los silencian.
+    """
+
+    __tablename__ = "numeros_empresa"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero_e164: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    tipo: Mapped[str] = mapped_column(String(12))  # confiable | estafa
+    nombre: Mapped[str] = mapped_column(String(120), default="")
+    reportes: Mapped[int] = mapped_column(Integer, default=0)
+    creado_por: Mapped[str] = mapped_column(String(120), default="")
+    creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+    actualizado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+
+
 class EstadoBuzon(Base):
     """Punto de avance de cada buzón vigilado (para no reanalizar correos)."""
 

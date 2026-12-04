@@ -76,12 +76,14 @@ class AnalizadorTelefonoOffline(private val context: Context) {
         val codigoIso = phoneUtil.getRegionCodeForNumber(proto) ?: ""
         val bandera = obtenerBanderaEmoji(codigoIso)
 
-        var nombrePais = geocoder.getDescriptionForNumber(proto, localeEs)
-        if (nombrePais.isNullOrBlank()) {
-            nombrePais = if (codigoIso.isNotBlank()) Locale("", codigoIso).getDisplayCountry(localeEs) else "+$codigoPais"
+        // El geocodificador da a veces la ciudad («Washington D.C.»): el país sale del código ISO y la ciudad va en región
+        val descripcion = geocoder.getDescriptionForNumber(proto, localeEs).orEmpty()
+        val nombrePais = when {
+            codigoIso.isNotBlank() && codigoIso != "001" -> Locale("", codigoIso).getDisplayCountry(localeEs)
+            descripcion.isNotBlank() -> descripcion
+            else -> "+$codigoPais"
         }
-
-        val region = geocoder.getDescriptionForNumber(proto, localeEs) ?: ""
+        val region = descripcion.takeIf { it != nombrePais }.orEmpty()
         val operador = carrierMapper.getNameForNumber(proto, localeEs) ?: ""
         val tipo = phoneUtil.getNumberType(proto)
         val tipoLineaStr = mapearTipoLinea(tipo)

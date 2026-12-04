@@ -50,6 +50,8 @@ fun PantallaRevisar(
     onRevisar: () -> Unit,
     onEscanearQr: () -> Unit,
     onElegirArchivo: () -> Unit,
+    vinculado: Boolean = false,
+    onReportarNumero: (String) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Tarjeta {
@@ -103,7 +105,14 @@ fun PantallaRevisar(
                 NivelRiesgo.SEGURO -> "legitimo"
             }
             TarjetaResultado(veredicto, t.titular, t.subtitulo, t.recomendacion, emptyList(),
-                pie = t.infoTelefono?.let { "${it.formatoInternacional} · ${it.tipoLinea}${if (it.operador.isNotBlank()) " · " + it.operador else ""}" })
+                pie = t.infoTelefono?.let { "${it.formatoInternacional} · ${it.tipoLinea}${if (it.operador.isNotBlank()) " · " + it.operador else ""}" }) {
+                if (!t.titular.startsWith("🏢")) {
+                    OutlinedButton(onClick = { onReportarNumero(t.infoTelefono?.numeroE164?.ifBlank { null } ?: t.numero) },
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(if (vinculado) "Reportar como estafa a mi empresa" else "Bloquear como estafa", color = NaranjaAcento)
+                    }
+                }
+            }
         }
     }
 }

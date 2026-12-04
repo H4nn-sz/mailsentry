@@ -901,3 +901,6 @@ body.revelar .kpis > *:nth-child(5) { animation-delay: .32s; }
 .vinculo .qr { background: #fff; padding: 8px; border-radius: 12px; line-height: 0; }
 .vinculo .qr svg { width: 240px; height: 240px; }
 .aviso-red { background: rgba(250, 178, 25, .12); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.fila-numero { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(200px, 2fr) 140px auto; gap: 10px; align-items: end; }
+.fila-numero .campo { margin: 0; }
+@media (max-width: 760px) { .fila-numero { grid-template-columns: 1fr; } }

@@ -6,7 +6,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import pe.mailsentry.mobile.datos.locales.ContactosHelper
 import pe.mailsentry.mobile.datos.locales.ListaNegraDao
+import pe.mailsentry.mobile.datos.locales.LlamadaRegistrada
 import pe.mailsentry.mobile.datos.locales.NumeroBloqueado
+import pe.mailsentry.mobile.datos.locales.RegistroDao
 import pe.mailsentry.mobile.datos.remotos.ClienteMailSentry
 import pe.mailsentry.mobile.dominio.modelo.EvaluacionLlamada
 import pe.mailsentry.mobile.dominio.modelo.FuenteEvaluacion
@@ -17,142 +19,170 @@ class ReputacionRepositorio(
     private val context: Context,
     private val analizadorOffline: AnalizadorTelefonoOffline,
     private val listaNegraDao: ListaNegraDao,
+    private val registroDao: RegistroDao,
     private val cliente: () -> ClienteMailSentry?,
 ) {
 
     /**
-     * Evalúa una llamada entrante combinando:
-     * 1. Contactos locales (Privacidad absoluta: descarta conocidos de inmediato).
-     * 2. Lista negra local.
-     * 3. Heurística offline (prefijos, Wangiri, país).
-     * 4. Reputación dinámica en backend (con timeout estricto para no demorar la llamada).
+     * Identifica una llamada entrante, en este orden (lo primero que responde, gana):
+     * 1. Agenda del teléfono (no sale del dispositivo): contacto conocido, sin aviso.
+     * 2. Directorio de la empresa (copia local): «Gerencia», «Banco» o estafa reportada por el equipo.
+     * 3. Lista de bloqueo personal.
+     * 4. Prefijos de cobro internacional (Wangiri).
+     * 5. Servidor de la empresa, con límite estricto de tiempo.
+     * 6. Identificación sin conexión: país, región, operador original y tipo de línea.
      */
     suspend fun evaluarNumero(numeroEntrante: String): EvaluacionLlamada = withContext(Dispatchers.Default) {
         val numeroLimpio = numeroEntrante.trim()
 
-        // 1. Descarte inmediato si es un contacto de la agenda del usuario (local, no sale del dispositivo)
         if (ContactosHelper.esNumeroEnContactos(context, numeroLimpio)) {
             return@withContext EvaluacionLlamada(
-                numero = numeroLimpio,
-                nivelRiesgo = NivelRiesgo.SEGURO,
-                puntaje = 0,
-                titular = "Contacto conocido",
-                subtitulo = "Número guardado en su agenda telefónica.",
-                recomendacion = "Llamada segura.",
-                bloquearLlamada = false,
-                silenciarLlamada = false,
-                fuente = FuenteEvaluacion.CONTACTO_CONOCIDO
+                numero = numeroLimpio, nivelRiesgo = NivelRiesgo.SEGURO, puntaje = 0,
+                titular = "Contacto conocido", subtitulo = "Número guardado en su agenda.", recomendacion = "Llamada segura.",
+                fuente = FuenteEvaluacion.CONTACTO_CONOCIDO,
             )
         }
 
-        // 2. Análisis heurístico offline inmediato (0 ms de red)
-        val infoOffline = analizadorOffline.analizar(numeroLimpio)
+        val info = analizadorOffline.analizar(numeroLimpio)
+        val e164 = info.numeroE164.ifEmpty { numeroLimpio }
+        val linea = descripcionLinea(info)
 
-        // 3. Revisión de lista negra local en SQLite
-        val bloqueoLocal = withContext(Dispatchers.IO) {
-            listaNegraDao.buscarPorNumero(infoOffline.numeroE164.ifEmpty { numeroLimpio })
+        withContext(Dispatchers.IO) { registroDao.numeroEmpresa(e164) }?.let { n ->
+            return@withContext if (n.tipo == "confiable") EvaluacionLlamada(
+                numero = numeroLimpio, nivelRiesgo = NivelRiesgo.SEGURO, puntaje = 0,
+                titular = "🏢 ${n.nombre.ifBlank { "Número de su empresa" }}",
+                subtitulo = "Registrado en el directorio de su empresa · $linea",
+                recomendacion = "Es un número conocido de su empresa.",
+                fuente = FuenteEvaluacion.DIRECTORIO_EMPRESA, infoTelefono = info,
+            ) else EvaluacionLlamada(
+                numero = numeroLimpio, nivelRiesgo = NivelRiesgo.PELIGROSO, puntaje = 95,
+                titular = "Estafa reportada por su empresa",
+                subtitulo = "${n.nombre.ifBlank { "Reportado por el equipo" }} · ${n.reportes} reporte(s) · $linea",
+                recomendacion = "No conteste ni devuelva la llamada, y no entregue datos ni códigos.",
+                bloquearLlamada = n.bloquear, silenciarLlamada = true,
+                fuente = FuenteEvaluacion.DIRECTORIO_EMPRESA, infoTelefono = info,
+            )
         }
-        if (bloqueoLocal != null) {
+
+        withContext(Dispatchers.IO) { listaNegraDao.buscarPorNumero(e164) }?.let { bloqueo ->
             return@withContext EvaluacionLlamada(
-                numero = numeroLimpio,
-                nivelRiesgo = NivelRiesgo.PELIGROSO,
-                puntaje = 95,
-                titular = "Número bloqueado previamente",
-                subtitulo = bloqueoLocal.motivo,
-                recomendacion = "Llamada bloqueada según su lista negra local.",
-                bloquearLlamada = true,
-                silenciarLlamada = true,
-                fuente = FuenteEvaluacion.LISTA_NEGRA_LOCAL,
-                infoTelefono = infoOffline
+                numero = numeroLimpio, nivelRiesgo = NivelRiesgo.PELIGROSO, puntaje = 95,
+                titular = "Número que usted bloqueó", subtitulo = "${bloqueo.motivo} · $linea",
+                recomendacion = "Llamada rechazada según su lista de bloqueo.",
+                bloquearLlamada = true, silenciarLlamada = true,
+                fuente = FuenteEvaluacion.LISTA_NEGRA_LOCAL, infoTelefono = info,
             )
         }
 
-        // 4. Si la heurística detecta un prefijo Wangiri de alto costo satelital (+247, +881, etc.)
-        if (infoOffline.esWangiri) {
+        if (info.esWangiri) {
             return@withContext EvaluacionLlamada(
-                numero = numeroLimpio,
-                nivelRiesgo = NivelRiesgo.PELIGROSO,
-                puntaje = 85,
-                titular = "Llamada sospechosa de fraude Wangiri",
-                subtitulo = "${infoOffline.banderaEmoji} ${infoOffline.nombrePais}: ${infoOffline.explicacionPrefijo}",
-                recomendacion = "PELIGRO: Si contesta o devuelve la llamada, pueden aplicarle cobro internacional abusivo por satélite.",
-                bloquearLlamada = false, // Sugerencia de no contestar
-                silenciarLlamada = true,
-                fuente = FuenteEvaluacion.HEURISTICA_LOCAL_OFFLINE,
-                infoTelefono = infoOffline
+                numero = numeroLimpio, nivelRiesgo = NivelRiesgo.PELIGROSO, puntaje = 85,
+                titular = "Posible estafa Wangiri · ${info.banderaEmoji} ${info.nombrePais}",
+                subtitulo = info.explicacionPrefijo,
+                recomendacion = "No conteste ni devuelva la llamada: le pueden cobrar tarifas internacionales muy altas.",
+                silenciarLlamada = true, fuente = FuenteEvaluacion.HEURISTICA_LOCAL_OFFLINE, infoTelefono = info,
             )
         }
 
-        // 5. Consulta al servidor de la empresa (con límite estricto para no demorar la llamada)
         cliente()?.let { api ->
-            val evaluacionBackend = withTimeoutOrNull(1200L) { consultarBackend(api, numeroLimpio, infoOffline) }
-            if (evaluacionBackend != null) {
-                return@withContext evaluacionBackend
-            }
+            withTimeoutOrNull(1200L) { consultarBackend(api, numeroLimpio, info) }?.let { return@withContext it }
         }
 
-        // 6. Si no hay backend configurado, no hay internet o expiró el timeout,
-        // entregamos con gracia el veredicto heurístico offline.
-        val nivelOffline = when {
-            infoOffline.esInternacional -> NivelRiesgo.INFORMATIVO
-            !infoOffline.esValido -> NivelRiesgo.SOSPECHOSO
+        val nivel = when {
+            info.esInternacional -> NivelRiesgo.INFORMATIVO
+            !info.esValido -> NivelRiesgo.SOSPECHOSO
             else -> NivelRiesgo.SEGURO
         }
-
-        val titular = when (nivelOffline) {
-            NivelRiesgo.INFORMATIVO -> "${infoOffline.banderaEmoji} Llamada internacional (${infoOffline.nombrePais})"
-            NivelRiesgo.SOSPECHOSO -> "⚠️ Número con formato inusual o no asignado"
-            else -> "${infoOffline.banderaEmoji} ${infoOffline.nombrePais} (${infoOffline.tipoLinea})"
-        }
-
-        val recomendacion = when (nivelOffline) {
-            NivelRiesgo.INFORMATIVO -> "Si no espera llamadas del extranjero, no comparta datos personales."
-            NivelRiesgo.SOSPECHOSO -> "Precaución: número no estándar."
-            else -> "Línea nacional."
-        }
-
-        return@withContext EvaluacionLlamada(
-            numero = numeroLimpio,
-            nivelRiesgo = nivelOffline,
-            puntaje = if (infoOffline.esInternacional) 30 else 0,
-            titular = titular,
-            subtitulo = infoOffline.explicacionPrefijo,
-            recomendacion = recomendacion,
-            bloquearLlamada = false,
-            silenciarLlamada = false,
-            fuente = FuenteEvaluacion.HEURISTICA_LOCAL_OFFLINE,
-            infoTelefono = infoOffline
+        EvaluacionLlamada(
+            numero = numeroLimpio, nivelRiesgo = nivel, puntaje = if (info.esInternacional) 30 else 0,
+            titular = when (nivel) {
+                NivelRiesgo.SOSPECHOSO -> "⚠️ Número con formato inusual"
+                else -> "${info.banderaEmoji} ${info.nombrePais}"
+            },
+            subtitulo = if (nivel == NivelRiesgo.SEGURO) "Número no guardado · $linea" else "$linea · ${info.explicacionPrefijo}",
+            recomendacion = when (nivel) {
+                NivelRiesgo.INFORMATIVO -> "Llamada del extranjero: si no la espera, no entregue datos personales ni códigos."
+                NivelRiesgo.SOSPECHOSO -> "Precaución: el número no sigue el formato normal."
+                else -> "Si dicen ser de su banco o de una empresa, cuelgue y llame usted al número oficial."
+            },
+            fuente = FuenteEvaluacion.HEURISTICA_LOCAL_OFFLINE, infoTelefono = info,
         )
     }
 
-    private suspend fun consultarBackend(
-        api: ClienteMailSentry,
-        numero: String,
-        infoOffline: InformacionTelefono
-    ): EvaluacionLlamada? = try {
+    /** «Línea móvil · Claro» o «Línea fija · Lima». El operador es el original: con portabilidad puede haber cambiado. */
+    fun descripcionLinea(info: InformacionTelefono): String =
+        listOf(info.tipoLinea, info.operador.ifBlank { info.region })
+            .filter { it.isNotBlank() }.joinToString(" · ")
+
+    private suspend fun consultarBackend(api: ClienteMailSentry, numero: String, info: InformacionTelefono): EvaluacionLlamada? = try {
         val b = api.verificarTelefono(numero)
         val nivel = when (b.optString("nivel").lowercase()) {
             "critico", "alto" -> NivelRiesgo.PELIGROSO
             "medio" -> NivelRiesgo.SOSPECHOSO
-            "informativo" -> NivelRiesgo.INFORMATIVO
-            else -> if (infoOffline.esInternacional) NivelRiesgo.INFORMATIVO else NivelRiesgo.SEGURO
+            else -> null
         }
-        val esWangiri = b.optBoolean("es_wangiri")
-        EvaluacionLlamada(
-            numero = numero,
-            nivelRiesgo = nivel,
-            puntaje = b.optInt("puntaje"),
-            titular = "${b.optString("bandera")} ${b.optString("pais_nombre")}: ${b.optString("veredicto").uppercase()}",
-            subtitulo = b.optString("resumen"),
-            recomendacion = b.optString("recomendacion"),
-            bloquearLlamada = nivel == NivelRiesgo.PELIGROSO && esWangiri,
-            silenciarLlamada = nivel == NivelRiesgo.PELIGROSO,
-            fuente = FuenteEvaluacion.REPUTACION_BACKEND,
-            infoTelefono = infoOffline
-        )
+        // El servidor solo cambia el resultado si ve un riesgo; si no, vale la identificación local (más completa).
+        nivel?.let {
+            EvaluacionLlamada(
+                numero = numero, nivelRiesgo = it, puntaje = b.optInt("puntaje"),
+                titular = "${b.optString("bandera")} ${b.optString("pais_nombre")}: ${b.optString("veredicto").uppercase()}",
+                subtitulo = b.optString("resumen"), recomendacion = b.optString("recomendacion"),
+                silenciarLlamada = it == NivelRiesgo.PELIGROSO, fuente = FuenteEvaluacion.REPUTACION_BACKEND, infoTelefono = info,
+            )
+        }
     } catch (_: Exception) {
-        null // sin servidor o sin internet: vale el análisis offline
+        null // sin servidor o sin internet: vale el análisis local
     }
+
+    // ---------------------------------------------------------------- historial
+
+    suspend fun registrarLlamada(e: EvaluacionLlamada, accion: String) = withContext(Dispatchers.IO) {
+        val info = e.infoTelefono
+        registroDao.registrar(LlamadaRegistrada(
+            numero = e.numero, numeroE164 = info?.numeroE164?.ifBlank { null } ?: e.numero,
+            bandera = info?.banderaEmoji.orEmpty(), pais = info?.nombrePais.orEmpty(), operador = info?.operador.orEmpty(),
+            tipoLinea = info?.tipoLinea.orEmpty(), nivel = e.nivelRiesgo.name, titular = e.titular, detalle = e.subtitulo,
+            accion = accion,
+        ))
+        registroDao.limpiarAntiguas(System.currentTimeMillis() - 30L * 24 * 3600 * 1000)
+    }
+
+    fun historial() = registroDao.historial()
+
+    suspend fun borrarHistorial() = withContext(Dispatchers.IO) { registroDao.borrarHistorial() }
+
+    // ---------------------------------------------------------------- empresa
+
+    fun totalDirectorio() = registroDao.totalDirectorio()
+
+    /** Descarga el directorio de la empresa. Devuelve cuántos números trae, o null si no se pudo. */
+    suspend fun sincronizarDirectorio(): Int? {
+        val api = cliente() ?: return null
+        return try {
+            val numeros = api.telefonos()
+            withContext(Dispatchers.IO) { registroDao.reemplazarDirectorio(numeros) }
+            numeros.size
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun olvidarDirectorio() = withContext(Dispatchers.IO) { registroDao.vaciarDirectorio() }
+
+    /** Reporta el número a la empresa (si hay vínculo) y lo bloquea en este celular. */
+    suspend fun reportarEstafa(numero: String, motivo: String): Boolean {
+        agregarAListaNegra(numero, motivo)
+        val api = cliente() ?: return false
+        return try {
+            api.reportarTelefono(analizadorOffline.analizar(numero).numeroE164.ifBlank { numero }, motivo)
+            sincronizarDirectorio()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // ---------------------------------------------------------------- lista de bloqueo personal
 
     fun listaNegra() = listaNegraDao.obtenerTodos()
 
@@ -163,7 +193,7 @@ class ReputacionRepositorio(
             NumeroBloqueado(
                 numeroNormalizado = analizadorOffline.analizar(numero).numeroE164.ifBlank { numero.trim() },
                 motivo = motivo,
-                nivel = "manual"
+                nivel = "manual",
             )
         )
     }

@@ -16,7 +16,7 @@ lo que llega por WhatsApp, SMS y llamadas: ahí es donde más se estafa a las MY
 |---|---|---|
 | **Inicio** | Explica cómo vincular | Amenazas de los últimos 30 días en los correos de la empresa, motores activos, detalle de cada correo |
 | **Revisar** | Enlaces, mensajes y QR: marcas imitadas (40 marcas peruanas y globales), punycode, IP, acortadores, hosting gratuito. Archivos: tipo real por sus bytes, APK, doble extensión, macros | Además: análisis completo del servidor (listas de phishing, URLhaus, VirusTotal) y antivirus con Microsoft Defender, MalwareBazaar y VirusTotal |
-| **Llamadas** | Identificador de llamadas: país, operador y tipo de línea; silencia el Wangiri (+247, +881…); lista de bloqueo | Además: reputación compartida del servidor |
+| **Llamadas** | Identificador al estilo Truecaller: mientras suena, un aviso muestra bandera, país, ciudad (fijos), tipo de línea, operador y nivel de riesgo. Silencia el Wangiri (+247, +881…) o lo rechaza si se activa. Historial de 30 días y lista de bloqueo | Además: **directorio de la empresa** (los números confiables aparecen con su nombre, p. ej. «🏢 Banco · ejecutivo»), **estafas reportadas por el equipo** (con 2 reportes se rechazan en todos los celulares) y reputación del servidor |
 | **Asistente** | — | Preguntas a la IA local de la empresa; nada va a servicios externos |
 
 También aparece en **Compartir** desde WhatsApp, SMS o Gmail: se comparte un mensaje o un archivo y la app lo revisa.
@@ -44,6 +44,21 @@ la llave nunca viaja sin cifrar por internet.
 - **Copias de seguridad:** la vinculación y la lista de bloqueo quedan fuera de las copias en la nube y del traspaso a otro teléfono.
 - **Archivos revisados:** nunca se abren ni se instalan. Con el celular vinculado se envían al servidor de la empresa, no a terceros; VirusTotal solo recibe la huella.
 - **Llamadas:** si el análisis tarda, la llamada entra igual. Nunca se pierde una llamada legítima.
+  País, ciudad y operador salen de una base incluida en la app, sin internet. El historial queda solo
+  en el teléfono y se borra solo a los 30 días. A diferencia de Truecaller, la app no sube agendas, así
+  que no conoce el nombre de desconocidos: solo los del directorio de la empresa.
+- **Operador:** es el operador original del número; si el dueño se cambió con portabilidad, puede ser otro.
+
+## Directorio telefónico de la empresa
+
+En el panel, **Celulares → Directorio telefónico**, un analista o administrador registra:
+
+- **Confiables:** bancos, proveedores o la gerencia. En los celulares aparecen con su nombre y sin aviso de riesgo.
+- **Estafas:** se rechazan automáticamente en todos los celulares vinculados.
+
+Desde el celular, cualquier empleado puede **reportar** un número del historial o de **Revisar**. Al
+llegar a 2 reportes se rechaza en toda la empresa. Un número marcado como confiable no cambia por
+reportes. Los celulares descargan el directorio al abrir la app o actualizar, y funciona sin conexión.
 
 ## Compilar
 

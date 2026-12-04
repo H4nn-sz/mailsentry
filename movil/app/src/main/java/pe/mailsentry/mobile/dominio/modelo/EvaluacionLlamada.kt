@@ -2,6 +2,7 @@ package pe.mailsentry.mobile.dominio.modelo
 
 enum class FuenteEvaluacion {
     CONTACTO_CONOCIDO,
+    DIRECTORIO_EMPRESA,
     LISTA_NEGRA_LOCAL,
     HEURISTICA_LOCAL_OFFLINE,
     REPUTACION_BACKEND

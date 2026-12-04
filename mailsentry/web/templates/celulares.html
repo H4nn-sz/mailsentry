@@ -75,4 +75,43 @@
       aquí y deja de funcionar al instante. El servidor guarda solo la huella de la llave, nunca la llave.</p>
   </section>
 </div>
+
+<section class="tarjeta mt" id="directorio">
+  <header><div><div class="etiqueta-hud">Identificador de llamadas de la empresa</div><h2>Directorio telefónico</h2>
+    <p class="muted">Lo que guarde aquí llega a todos los celulares vinculados. Los números <b>confiables</b> aparecen con
+      su nombre cuando llaman (gerencia, el ejecutivo del banco, proveedores). Los de <b>estafa</b> se silencian, y con
+      {{ reportes_para_bloquear }} reportes del equipo se rechazan. Cuando alguien reporta una estafa desde la app,
+      aparece aquí.</p></div></header>
+  {% if tiene_rol('analista') %}
+  <form method="post" action="{{ url_for('panel.guardar_numero_empresa') }}" class="fila-numero" autocomplete="off">
+    {{ csrf_input() }}
+    <div class="campo"><label for="num-numero">Número</label>
+      <input id="num-numero" name="numero" required maxlength="30" placeholder="+51 987 654 321"></div>
+    <div class="campo"><label for="num-nombre">Nombre o motivo</label>
+      <input id="num-nombre" name="nombre" maxlength="120" placeholder="Gerencia · Carlos Mendoza"></div>
+    <div class="campo"><label for="num-tipo">Tipo</label>
+      <select id="num-tipo" name="tipo"><option value="confiable">Confiable</option><option value="estafa">Estafa</option></select></div>
+    <button class="btn btn-primario" type="submit">Guardar</button>
+  </form>
+  {% endif %}
+  {% if numeros %}
+  <div class="tabla-env mt"><table>
+    <thead><tr><th>Número</th><th>Nombre o motivo</th><th>Tipo</th><th>Reportes</th><th>Por</th><th></th></tr></thead>
+    <tbody>
+    {% for n in numeros %}
+      <tr><td><code>{{ n.numero }}</code></td><td>{{ n.nombre or '—' }}</td>
+        <td>{% if n.tipo == 'confiable' %}<span class="badge b-legitimo"><span class="ico">✓</span>Confiable</span>
+            {% else %}<span class="badge b-phishing"><span class="ico">✕</span>{{ 'Bloqueado' if n.bloquear else 'Estafa' }}</span>{% endif %}</td>
+        <td class="muted">{{ n.reportes if n.tipo == 'estafa' else '—' }}</td>
+        <td class="muted">{{ n.creado_por }}</td>
+        <td>{% if tiene_rol('analista') %}<form method="post" action="{{ url_for('panel.quitar_numero_empresa', numero_id=n.id) }}">{{ csrf_input() }}
+          <button class="btn" type="submit">Quitar</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="muted mt">Aún no hay números. Empiece por los de gerencia y los de su banco: así nadie confunde una llamada
+    real con una falsa.</p>
+  {% endif %}
+</section>
 {% endblock %}

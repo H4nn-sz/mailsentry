@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import pe.mailsentry.mobile.MailSentryApp
 import pe.mailsentry.mobile.dominio.modelo.EvaluacionLlamada
+import pe.mailsentry.mobile.dominio.modelo.FuenteEvaluacion
 import pe.mailsentry.mobile.dominio.modelo.NivelRiesgo
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -38,7 +39,7 @@ class SentryCallScreeningService : CallScreeningService() {
         val app = application as? MailSentryApp
         val repo = app?.repositorio
 
-        if (repo == null) {
+        if (app == null || repo == null) {
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
@@ -57,21 +58,36 @@ class SentryCallScreeningService : CallScreeningService() {
             }
 
             val responseBuilder = CallResponse.Builder()
+            val rechazar = evaluacion.bloquearLlamada ||
+                (app.rechazarWangiri && evaluacion.infoTelefono?.esWangiri == true)
 
-            if (evaluacion.bloquearLlamada) {
-                responseBuilder.setDisallowCall(true)
-                responseBuilder.setRejectCall(true)
-                responseBuilder.setSkipCallLog(false)
-                responseBuilder.setSkipNotification(false)
-            } else if (evaluacion.silenciarLlamada) {
-                responseBuilder.setSilenceCall(true)
+            val accion = when {
+                rechazar -> {
+                    responseBuilder.setDisallowCall(true)
+                    responseBuilder.setRejectCall(true)
+                    responseBuilder.setSkipCallLog(false)
+                    responseBuilder.setSkipNotification(false)
+                    "rechazada"
+                }
+                evaluacion.silenciarLlamada -> {
+                    responseBuilder.setSilenceCall(true)
+                    "silenciada"
+                }
+                else -> "permitida"
             }
 
             respondToCall(callDetails, responseBuilder.build())
 
-            // Desplegar notificación informativa si es un número desconocido o sospechoso
-            if (evaluacion.nivelRiesgo != NivelRiesgo.SEGURO) {
-                NotificadorLlamada.mostrarAlertaLlamada(this@SentryCallScreeningService, evaluacion)
+            // Los contactos de la agenda no se registran ni se anuncian: ya sabe quién es.
+            if (evaluacion.fuente == FuenteEvaluacion.CONTACTO_CONOCIDO) return@launch
+
+            // Identificador de llamadas: en cada número desconocido (o solo en los de riesgo, según el ajuste).
+            val anunciar = app.identificarTodas || evaluacion.nivelRiesgo != NivelRiesgo.SEGURO
+            if (anunciar) NotificadorLlamada.mostrarAlertaLlamada(this@SentryCallScreeningService, evaluacion, accion)
+            try {
+                repo.registrarLlamada(evaluacion, accion)
+            } catch (_: Exception) {
+                // el historial nunca debe afectar a la llamada
             }
         }
     }

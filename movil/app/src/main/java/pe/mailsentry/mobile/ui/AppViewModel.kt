@@ -59,8 +59,44 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
 
     var mensaje by mutableStateOf<String?>(null)
 
+    var identificarTodas by mutableStateOf(app.identificarTodas)
+        private set
+    var rechazarWangiri by mutableStateOf(app.rechazarWangiri)
+        private set
+
     init {
         if (vinculado) refrescar()
+    }
+
+    // ------------------------------------------------------------------ llamadas
+
+    fun cambiarIdentificarTodas(valor: Boolean) {
+        app.identificarTodas = valor
+        identificarTodas = valor
+    }
+
+    fun cambiarRechazarWangiri(valor: Boolean) {
+        app.rechazarWangiri = valor
+        rechazarWangiri = valor
+    }
+
+    fun bloquear(numero: String) = viewModelScope.launch {
+        app.repositorio.agregarAListaNegra(numero, "Bloqueado a mano")
+        mensaje = "Número bloqueado en este celular."
+    }
+
+    fun quitarBloqueo(numero: String) = viewModelScope.launch { app.repositorio.quitarDeListaNegra(numero) }
+
+    fun borrarHistorial() = viewModelScope.launch { app.repositorio.borrarHistorial() }
+
+    /** Bloquea en este celular y, si está vinculado, lo reporta a la empresa para que llegue a todo el equipo. */
+    fun reportarEstafa(numero: String) = viewModelScope.launch {
+        val enviado = app.repositorio.reportarEstafa(numero, "Estafa reportada desde el celular")
+        mensaje = when {
+            enviado -> "Reportado a su empresa: los celulares del equipo lo silenciarán."
+            vinculado -> "Bloqueado en este celular. No se pudo avisar a su empresa: inténtelo con conexión."
+            else -> "Número bloqueado en este celular."
+        }
     }
 
     // ------------------------------------------------------------------ vinculación
@@ -95,6 +131,7 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         info = null
         amenazas = emptyList()
         chat.clear()
+        viewModelScope.launch { app.repositorio.olvidarDirectorio() }
         mensaje = "Celular desvinculado. Para quitarle el acceso del todo, desvincúlelo también en el panel."
     }
 
@@ -106,6 +143,7 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
                 info = cliente.yo()
                 amenazas = cliente.amenazas()
                 errorServidor = null
+                app.repositorio.sincronizarDirectorio()
             } catch (e: ErrorServidor) {
                 errorServidor = e.message
                 if (e.codigo == 401) {
