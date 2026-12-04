@@ -84,10 +84,13 @@ class SentryCallScreeningService : CallScreeningService() {
             // Identificador de llamadas: en cada número desconocido (o solo en los de riesgo, según el ajuste).
             val anunciar = app.identificarTodas || evaluacion.nivelRiesgo != NivelRiesgo.SEGURO
             if (anunciar) NotificadorLlamada.mostrarAlertaLlamada(this@SentryCallScreeningService, evaluacion, accion)
-            try {
-                repo.registrarLlamada(evaluacion, accion)
-            } catch (_: Exception) {
-                // el historial nunca debe afectar a la llamada
+            // Android destruye el servicio apenas se responde la llamada: el historial se guarda en el alcance de la app.
+            app.alcanceApp.launch {
+                try {
+                    repo.registrarLlamada(evaluacion, accion)
+                } catch (e: Exception) {
+                    android.util.Log.w("MailSentry", "No se pudo guardar la llamada en el historial", e) // nunca afecta a la llamada
+                }
             }
         }
     }

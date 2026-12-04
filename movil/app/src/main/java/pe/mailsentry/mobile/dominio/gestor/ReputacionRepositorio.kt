@@ -140,7 +140,8 @@ class ReputacionRepositorio(
         val info = e.infoTelefono
         registroDao.registrar(LlamadaRegistrada(
             numero = e.numero, numeroE164 = info?.numeroE164?.ifBlank { null } ?: e.numero,
-            bandera = info?.banderaEmoji.orEmpty(), pais = info?.nombrePais.orEmpty(), operador = info?.operador.orEmpty(),
+            bandera = info?.banderaEmoji.orEmpty(), pais = info?.nombrePais.orEmpty(), // sin operador (fijos) se guarda la ciudad: «Línea fija · Lima»
+            operador = info?.operador?.ifBlank { info.region }.orEmpty(),
             tipoLinea = info?.tipoLinea.orEmpty(), nivel = e.nivelRiesgo.name, titular = e.titular, detalle = e.subtitulo,
             accion = accion,
         ))

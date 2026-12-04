@@ -100,4 +100,12 @@ class IdentificadorLlamadasTest {
         assertEquals("+51912000111", historial[0].numeroE164)
         assertEquals("rechazada", historial[0].accion)
     }
+
+    @Test
+    fun elHistorialDeUnFijoGuardaLaCiudad() = runBlocking {
+        repo.registrarLlamada(repo.evaluarNumero("+51 1 311 9898"), "permitida")
+        val l = repo.historial().first().single()
+        assertEquals("Línea fija", l.tipoLinea)
+        assertTrue(l.operador, l.operador.startsWith("Lima"))
+    }
 }

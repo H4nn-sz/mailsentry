@@ -4,6 +4,9 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import pe.mailsentry.mobile.datos.locales.RegistroDatabase
 import pe.mailsentry.mobile.datos.locales.SentryDatabase
 import pe.mailsentry.mobile.datos.remotos.ClienteMailSentry
@@ -23,6 +26,9 @@ class MailSentryApp : Application() {
         private set
 
     private var clienteCache: Pair<Boveda.Vinculo, ClienteMailSentry>? = null
+
+    /** Trabajo que debe terminar aunque se cierre quien lo pidió (el servicio de llamadas se destruye al responder). */
+    val alcanceApp = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Cliente del servidor de la empresa, o null si el celular no está vinculado. */
     fun cliente(): ClienteMailSentry? {

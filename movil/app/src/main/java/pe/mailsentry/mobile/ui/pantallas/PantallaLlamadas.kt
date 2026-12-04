@@ -163,7 +163,10 @@ private fun FilaLlamada(
         Text(l.bandera.ifBlank { "🌐" }, fontSize = 26.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(l.titular, color = TextoPrincipal, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            // La bandera ya va a la izquierda: no se repite en el título
+            val titulo = if (l.bandera.isBlank()) l.titular
+                else l.titular.replace(l.bandera, "").replace(Regex("\\s{2,}"), " ").trim()
+            Text(titulo, color = TextoPrincipal, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(listOf(l.numeroE164, l.tipoLinea, l.operador).filter { it.isNotBlank() }.joinToString(" · "),
                 color = TextoSecundario, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -174,7 +177,8 @@ private fun FilaLlamada(
                     else -> if (veredicto == "legitimo") "Sin riesgo" else "Atención"
                 })
                 Spacer(Modifier.width(8.dp))
-                Text(DateUtils.getRelativeTimeSpanString(l.fecha, ahora, DateUtils.MINUTE_IN_MILLIS).toString(),
+                Text(if (ahora - l.fecha < 60_000L) "Ahora"
+                    else DateUtils.getRelativeTimeSpanString(l.fecha, ahora, DateUtils.MINUTE_IN_MILLIS).toString(),
                     color = TextoSecundario, fontSize = 11.5.sp)
             }
         }
