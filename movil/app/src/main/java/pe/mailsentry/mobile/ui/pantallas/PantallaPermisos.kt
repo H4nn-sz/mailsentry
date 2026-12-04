@@ -90,7 +90,7 @@ fun PantallaPermisos(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (primeraVez) "Bienvenido a MailSentry" else "Permisos de protección",
-                        color = TextoPrincipal, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        color = TextoPrincipal, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
                     Text("Identificador de llamadas, antivirus y detector de estafas en SMS, WhatsApp y códigos QR.",
                         color = TextoPrincipal.copy(alpha = 0.85f), fontSize = 13.5.sp, lineHeight = 19.sp)
                 }

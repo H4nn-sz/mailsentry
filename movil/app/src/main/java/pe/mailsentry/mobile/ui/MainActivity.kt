@@ -75,6 +75,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pe.mailsentry.mobile.MailSentryApp
+import pe.mailsentry.mobile.R
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import pe.mailsentry.mobile.servicio.LectorNotificaciones
 import pe.mailsentry.mobile.ui.pantallas.DialogoCorreo
 import pe.mailsentry.mobile.ui.pantallas.PantallaAsistente
@@ -325,7 +328,7 @@ class MainActivity : ComponentActivity() {
             bottomBar = { if (!vm.mostrarPermisos) BarraInferior(vm.pestana) { vm.pestana = it } },
         ) { relleno ->
             Column(
-                Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 if (vm.mostrarPermisos) {
                     PantallaPermisos(concedidos, primeraVez = !app.bienvenidaVista, onActivarTodo = ::activarTodo,
@@ -379,18 +382,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Logotipo: escudo naranja y el nombre. */
+/** Logotipo de MailSentry (el escudo con el sobre del icono de la app) y el nombre. */
 @Composable
 fun Marca() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Brush.linearGradient(listOf(NaranjaAcento, NaranjaOscuro))),
-            contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Shield, null, tint = TextoPrincipal, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(10.dp))
+        Image(painterResource(R.drawable.logo_mailsentry), "MailSentry", Modifier.size(width = 38.dp, height = 45.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
-            Text("MailSentry", fontWeight = FontWeight.Bold, color = TextoPrincipal, fontSize = 19.sp, lineHeight = 20.sp)
-            Text("Llamadas · Mensajes · Antivirus", color = TextoSecundario, fontSize = 11.5.sp, lineHeight = 13.sp)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("Mail", fontWeight = FontWeight.ExtraBold, color = TextoPrincipal, fontSize = 24.sp, lineHeight = 26.sp)
+                Text("Sentry", fontWeight = FontWeight.ExtraBold, color = NaranjaAcento, fontSize = 24.sp, lineHeight = 26.sp)
+            }
+            Text("Llamadas · Mensajes · Antivirus", color = TextoSecundario, fontSize = 12.5.sp, lineHeight = 15.sp,
+                fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -406,7 +410,8 @@ fun BarraInferior(actual: Pestana, onCambiar: (Pestana) -> Unit) {
         ).forEach { (pestana, texto, icono) ->
             val color = if (pestana == Pestana.ASISTENTE) ColorIa else NaranjaAcento
             NavigationBarItem(selected = actual == pestana, onClick = { onCambiar(pestana) },
-                icon = { Icon(icono, null) }, label = { Text(texto, fontWeight = if (actual == pestana) FontWeight.Bold else FontWeight.Normal) },
+                icon = { Icon(icono, null, Modifier.size(27.dp)) },
+                label = { Text(texto, fontSize = 13.5.sp, fontWeight = if (actual == pestana) FontWeight.ExtraBold else FontWeight.SemiBold) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = color, selectedTextColor = color,
                     indicatorColor = color.copy(alpha = 0.16f), unselectedIconColor = TextoSecundario, unselectedTextColor = TextoSecundario))
         }

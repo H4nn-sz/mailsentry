@@ -86,24 +86,24 @@ private fun iconoVeredicto(veredicto: String): ImageVector = when (colorVeredict
 fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SuperficieOscura)
-            .border(1.dp, BordeOscuro.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp), content = contenido,
+            .border(1.5.dp, BordeOscuro, RoundedCornerShape(20.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = contenido,
     )
 }
 
 @Composable
 fun Titulo(texto: String, subtitulo: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(texto, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = TextoPrincipal)
-        if (subtitulo != null) Text(subtitulo, fontSize = 13.5.sp, color = TextoSecundario, lineHeight = 19.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(texto, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = TextoPrincipal)
+        if (subtitulo != null) Text(subtitulo, fontSize = 14.sp, color = TextoSecundario, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 /** Encabezado de sección: «REVISAR AHORA». */
 @Composable
 fun Seccion(texto: String, modifier: Modifier = Modifier) {
-    Text(texto.uppercase(), color = TextoSecundario, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
-        modifier = modifier.padding(start = 4.dp, top = 6.dp))
+    Text(texto.uppercase(), color = TextoSecundario, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp,
+        modifier = modifier.padding(start = 4.dp, top = 8.dp))
 }
 
 /** Icono dentro de un cuadrado redondeado del color de su función. */
@@ -123,11 +123,11 @@ fun FilaAccion(icono: ImageVector, color: Color, titulo: String, detalle: String
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconoColor(icono, color, 42.dp)
+        IconoColor(icono, color, 48.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(titulo, color = TextoPrincipal, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (detalle != null) Text(detalle, color = TextoSecundario, fontSize = 12.5.sp, lineHeight = 17.sp)
+            Text(titulo, color = TextoPrincipal, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (detalle != null) Text(detalle, color = TextoSecundario, fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
         }
         Spacer(Modifier.width(8.dp))
         derecha()
@@ -144,7 +144,7 @@ fun Insignia(veredicto: String, texto: String = textoVeredicto(veredicto)) {
     ) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
-        Text(texto, color = TextoPrincipal, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        Text(texto, color = TextoPrincipal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

@@ -11,7 +11,7 @@ val SuperficieVariante = Color(0xFF1E2430)
 val BordeOscuro = Color(0xFF283041)
 
 val TextoPrincipal = Color(0xFFF5F7FA)
-val TextoSecundario = Color(0xFF98A2B3)
+val TextoSecundario = Color(0xFFAEB8C7)
 
 val VerdeSeguro = Color(0xFF22C55E)
 val AmarilloAviso = Color(0xFFF59E0B)

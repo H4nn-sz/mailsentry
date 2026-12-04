@@ -147,8 +147,8 @@ fun PantallaInicio(
 
 @Composable
 private fun Estado(activo: Boolean) {
-    Text(if (activo) "Activo" else "Activar", color = if (activo) VerdeSeguro else NaranjaAcento, fontSize = 12.5.sp,
-        fontWeight = FontWeight.Bold,
+    Text(if (activo) "Activo" else "Activar", color = if (activo) VerdeSeguro else NaranjaAcento, fontSize = 13.5.sp,
+        fontWeight = FontWeight.ExtraBold,
         modifier = Modifier.clip(RoundedCornerShape(99.dp))
             .background((if (activo) VerdeSeguro else NaranjaAcento).copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp))
 }
@@ -164,15 +164,16 @@ private fun EstadoProteccion(concedidos: Set<Permiso>, onPermisos: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Anillo(concedidos.size.toFloat() / Permiso.entries.size, if (completo) VerdeSeguro else TextoPrincipal, 72.dp, 7.dp) {
-                Icon(if (completo) Icons.Default.GppGood else Icons.Default.GppMaybe, null, tint = TextoPrincipal, modifier = Modifier.size(32.dp))
+            Anillo(concedidos.size.toFloat() / Permiso.entries.size, if (completo) VerdeSeguro else TextoPrincipal, 88.dp, 10.dp) {
+                Icon(if (completo) Icons.Default.GppGood else Icons.Default.GppMaybe, null, tint = TextoPrincipal, modifier = Modifier.size(40.dp))
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (completo) "Está protegido" else "Protección incompleta", color = TextoPrincipal, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (completo) "Está protegido" else "Protección incompleta", color = TextoPrincipal, fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp)
                 Text(if (completo) "Llamadas, mensajes, enlaces y archivos bajo vigilancia."
                     else "Falta${if (faltan == 1) "" else "n"} $faltan permiso${if (faltan == 1) "" else "s"} para protegerle en llamadas y mensajes.",
-                    color = TextoPrincipal.copy(alpha = 0.85f), fontSize = 13.5.sp, lineHeight = 19.sp)
+                    color = TextoPrincipal.copy(alpha = 0.9f), fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
             }
         }
         if (!completo) Button(onClick = onPermisos, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
@@ -194,11 +195,11 @@ private fun Estadisticas(r: Resumen) {
 @Composable
 private fun Cifra(modifier: Modifier, valor: String, etiqueta: String, color: Color) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(SuperficieOscura)
-            .border(1.dp, BordeOscuro.copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(color.copy(alpha = 0.16f), SuperficieOscura)))
+            .border(1.5.dp, color.copy(alpha = 0.3f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 14.dp),
     ) {
-        Text(valor, color = color, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(etiqueta, color = TextoSecundario, fontSize = 11.5.sp, lineHeight = 14.sp)
+        Text(valor, color = color, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp)
+        Text(etiqueta, color = TextoPrincipal.copy(alpha = 0.85f), fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -226,15 +227,15 @@ private class Acceso(val icono: ImageVector, val color: Color, val titulo: Strin
 private fun MosaicoAcceso(a: Acceso, modifier: Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(a.color.copy(alpha = 0.14f), SuperficieOscura)))
-            .border(1.dp, a.color.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
-            .clickable(onClick = a.onClick).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(Brush.verticalGradient(listOf(a.color.copy(alpha = 0.24f), a.color.copy(alpha = 0.06f))))
+            .border(1.5.dp, a.color.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+            .clickable(onClick = a.onClick).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        IconoColor(a.icono, a.color, 44.dp)
+        IconoColor(a.icono, a.color, 54.dp)
         Column {
-            Text(a.titulo, color = TextoPrincipal, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(a.detalle, color = TextoSecundario, fontSize = 12.5.sp)
+            Text(a.titulo, color = TextoPrincipal, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+            Text(a.detalle, color = TextoPrincipal.copy(alpha = 0.75f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
