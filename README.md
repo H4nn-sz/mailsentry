@@ -152,6 +152,22 @@ la API gratuita para uso no comercial: una empresa que lo use en su operación n
 abuse.ch es gratuito con uso razonable y puede pedir una suscripción (vía Spamhaus) para uso comercial
 intensivo. Sin ninguno de los dos, los adjuntos igual se revisan con Defender y el análisis propio.
 
+## App para celulares (Android)
+
+[MailSentry Mobile](movil/) lleva el panel al celular y añade la protección que falta en las MYPEs:
+WhatsApp, SMS y llamadas. Se descarga desde
+[Releases](https://github.com/H4nn-sz/mailsentry/releases/latest) y requiere Android 10 o superior.
+
+- **Vinculación:** en el panel, **Celulares → Generar código**, y se escanea el QR con la app. Cada
+  celular recibe su propia llave, que se puede revocar; el servidor solo guarda su huella.
+- **Con la empresa:** amenazas de los correos, antivirus de archivos (Defender, MalwareBazaar,
+  VirusTotal), revisión completa de enlaces y el asistente con la IA local.
+- **Sin conexión:** revisa enlaces, mensajes y QR (marcas imitadas, dominios engañosos), archivos y
+  APK disfrazados, e identifica llamadas Wangiri y números del extranjero.
+
+Para usarla en la oficina, MailSentry debe escuchar en la red local (`host = "0.0.0.0"` en
+`config.toml`); desde fuera, con HTTPS. Detalles y compilación en [movil/README.md](movil/README.md).
+
 ## VirusTotal (opcional)
 
 En **Buzones → VirusTotal** pegue la API key de su cuenta de

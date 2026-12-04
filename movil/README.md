@@ -1,0 +1,78 @@
+# MailSentry Mobile
+
+La app de Android de MailSentry. Hace lo mismo que el panel web, pero en el celular. Además protege
+lo que llega por WhatsApp, SMS y llamadas: ahí es donde más se estafa a las MYPEs.
+
+**Descarga:** [última versión (APK)](https://github.com/H4nn-sz/mailsentry/releases/latest). Requiere Android 10 o superior.
+
+## Qué hace
+
+| Pestaña | Sin vincular (funciona sin internet) | Vinculada al servidor de la empresa |
+|---|---|---|
+| **Inicio** | Explica cómo vincular | Amenazas de los últimos 30 días en los correos de la empresa, motores activos, detalle de cada correo |
+| **Revisar** | Enlaces, mensajes y QR: marcas imitadas (40 marcas peruanas y globales), punycode, IP, acortadores, hosting gratuito. Archivos: tipo real por sus bytes, APK, doble extensión, macros | Además: análisis completo del servidor (listas de phishing, URLhaus, VirusTotal) y antivirus con Microsoft Defender, MalwareBazaar y VirusTotal |
+| **Llamadas** | Identificador de llamadas: país, operador y tipo de línea; silencia el Wangiri (+247, +881…); lista de bloqueo | Además: reputación compartida del servidor |
+| **Asistente** | — | Preguntas a la IA local de la empresa; nada va a servicios externos |
+
+También aparece en **Compartir** desde WhatsApp, SMS o Gmail: se comparte un mensaje o un archivo y la app lo revisa.
+
+## Cómo se vincula
+
+1. En el panel de MailSentry abra **Celulares** y pulse **Generar código**.
+2. En la app pulse **Vincular con mi empresa** y escanee el QR.
+
+El QR lleva la dirección del servidor y una llave propia del celular (`msm_…`). La llave:
+
+- se muestra una sola vez;
+- en el servidor se guarda solo su huella SHA-256;
+- en el teléfono queda cifrada con el Android Keystore (AES-256-GCM);
+- se revoca desde el panel en cualquier momento, con **Desvincular**.
+
+**Red:** en la oficina el servidor debe escuchar en la red local (`host = "0.0.0.0"` en `config.toml`).
+Fuera de la oficina use HTTPS, por ejemplo con Cloudflare Tunnel. La app solo acepta HTTP sin cifrar
+cuando el servidor está en una red privada (192.168.x.x, 10.x.x.x, 172.16–31.x.x o `.local`), así que
+la llave nunca viaja sin cifrar por internet.
+
+## Privacidad
+
+- **Contactos:** solo se consultan dentro del teléfono para no molestar con números conocidos. Nunca se suben.
+- **Copias de seguridad:** la vinculación y la lista de bloqueo quedan fuera de las copias en la nube y del traspaso a otro teléfono.
+- **Archivos revisados:** nunca se abren ni se instalan. Con el celular vinculado se envían al servidor de la empresa, no a terceros; VirusTotal solo recibe la huella.
+- **Llamadas:** si el análisis tarda, la llamada entra igual. Nunca se pierde una llamada legítima.
+
+## Compilar
+
+Se necesita JDK 17 y Android SDK 35. También se puede abrir la carpeta con Android Studio.
+
+```powershell
+.\gradlew.bat assembleRelease        # APK en app\build\outputs\apk\release
+.\gradlew.bat testDebugUnitTest      # pruebas de los analizadores y de la vinculación
+.\gradlew.bat recordRoborazziDebug   # capturas de cada pantalla en app\build\capturas
+```
+
+**Firma:** el APK publicado se firma con una clave que no está en el repositorio. Su ruta y contraseña se
+leen de `firma.properties` (`archivo`, `clave`, `alias`), que git ignora. Sin ese archivo, el APK de release
+se firma con la clave de depuración: sirve para probar, no para publicar.
+
+Las listas de marcas, acortadores y extensiones peligrosas salen del mismo `datos.py` del servidor. Para
+actualizarlas, desde la raíz del repositorio:
+
+```powershell
+python herramientas\exportar_movil.py
+```
+
+## Estructura
+
+```text
+app/src/main/java/pe/mailsentry/mobile/
+├── MailSentryApp.kt          Arranque: base local, bóveda y cliente del servidor
+├── datos/
+│   ├── seguro/Boveda.kt      Vinculación cifrada con el Android Keystore
+│   ├── remotos/ClienteMailSentry.kt   API /api/v1 del servidor (OkHttp)
+│   └── locales/              Lista de bloqueo (Room) y consulta de contactos
+├── dominio/
+│   ├── DatosAmenazas.kt      Generado desde datos.py
+│   └── gestor/               Analizadores de enlaces, archivos y teléfonos
+├── servicio/                 CallScreeningService y avisos de llamada
+└── ui/                       Compose: MainActivity, AppViewModel, pantallas/
+```

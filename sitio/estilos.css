@@ -161,3 +161,11 @@ ol.pasos { list-style: none; padding: 0; margin: 0; }
 @media (max-width: 900px) { .rejilla.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cifra { display: block; font-size: clamp(30px, 3.4vw, 42px); font-weight: 700; letter-spacing: -.02em; color: var(--calor-brillo); line-height: 1.1; }
 .cifras p { margin: 6px 0 0; color: var(--texto-2); }
+.rejilla.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.movil-demo { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: center; }
+.movil-demo img { width: 100%; height: auto; border-radius: 28px; border: 6px solid #2a2e36; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+@media (max-width: 900px) {
+  .movil-demo { grid-template-columns: 1fr; justify-items: center; }
+  .movil-demo img { max-width: 260px; }
+  .rejilla.dos { grid-template-columns: 1fr; }
+}

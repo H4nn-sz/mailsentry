@@ -1,5 +1,5 @@
 // MailSentry Service Worker (PWA)
-const CACHE_NAME = "mailsentry-v6";
+const CACHE_NAME = "mailsentry-v7";
 const RECURSOS_ESTATICOS = [
   "/static/css/app.css",
   "/static/js/app.js",

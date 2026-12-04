@@ -147,6 +147,23 @@ class Usuario(Base):
     ultimo_acceso: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class Dispositivo(Base):
+    """Celular vinculado a la app MailSentry Mobile.
+
+    Del token solo se guarda su huella SHA-256: aunque alguien copie la base de datos, no puede usarlo.
+    """
+
+    __tablename__ = "dispositivos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(120), default="")
+    usuario_id: Mapped[int] = mapped_column(Integer, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    activo: Mapped[bool] = mapped_column(Boolean, default=True)
+    creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+    ultimo_uso: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class EstadoBuzon(Base):
     """Punto de avance de cada buzón vigilado (para no reanalizar correos)."""
 

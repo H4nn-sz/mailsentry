@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HTTPS para todo. HTTP sin cifrar solo se permite porque el servidor de la oficina suele
+  estar en la red local (192.168.x.x); ClienteMailSentry lo rechaza para cualquier dirección
+  que no sea privada, así que nunca se envía el código por HTTP a Internet.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

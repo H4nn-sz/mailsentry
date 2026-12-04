@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_input with context %}
+{% block titulo %}Celulares · App MailSentry Mobile{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>MailSentry en el celular</h1>
+    <p>Vea las amenazas, revise enlaces, archivos y llamadas, y pregunte al asistente desde su Android.</p>
+  </div>
+</div>
+
+{% if vinculo %}
+<section class="tarjeta vinculo">
+  <header><div><div class="etiqueta-hud">Paso 2 de 2</div><h2>Escanee este código con la app</h2>
+    <p>En MailSentry Mobile pulse <b>Vincular con mi empresa</b> y apunte la cámara aquí. El código sirve para
+      «{{ vinculo.nombre }}» y <b>se muestra una sola vez</b>: no lo comparta ni le tome captura.</p></div></header>
+  <div class="vinculo-cuerpo">
+    <div class="qr" role="img" aria-label="Código QR de vinculación">{{ vinculo.qr|safe }}</div>
+    <details class="muted">
+      <summary>¿No puede escanear? Escriba los datos a mano</summary>
+      <dl class="datos">
+        <dt>Servidor</dt><dd><code>{{ vinculo.servidor }}</code></dd>
+        <dt>Código</dt><dd><code class="huella">{{ vinculo.token }}</code></dd>
+      </dl>
+    </details>
+  </div>
+  <p class="muted" style="font-size:12.5px">Si cierra esta página antes de escanear, desvincule este celular abajo y
+    genere un código nuevo.</p>
+</section>
+{% endif %}
+
+<div class="grid g-2 mt">
+  <section class="tarjeta">
+    <header><div><div class="etiqueta-hud">Paso 1 de 2</div><h2>Vincular un celular</h2></div></header>
+    <ol class="pasos-gmail">
+      <li>Instale la app en el Android:
+        <a href="https://github.com/H4nn-sz/mailsentry/releases/latest" target="_blank" rel="noopener noreferrer">descargar APK ↗</a></li>
+      <li>Ponga un nombre para reconocer el celular y pulse <b>Generar código</b>.</li>
+      <li>Escanee el código con la app. Listo.</li>
+    </ol>
+    {% if solo_este_equipo %}
+    <p class="aviso-red"><b>Antes:</b> MailSentry solo acepta conexiones desde esta PC. Para que el celular llegue
+      por el Wi-Fi de la oficina, en <code>config.toml</code> ponga <code>host = "0.0.0.0"</code> en la sección
+      <code>[servidor]</code> y reinicie MailSentry. Fuera de la oficina use HTTPS (por ejemplo, Cloudflare Tunnel).</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('panel.vincular_celular') }}" autocomplete="off">
+      {{ csrf_input() }}
+      <div class="campo"><label for="cel-nombre">Nombre del celular</label>
+        <input id="cel-nombre" name="nombre" required maxlength="120" placeholder="Celular de gerencia"></div>
+      <div class="campo"><label for="cel-servidor">Dirección del servidor para el celular</label>
+        <input id="cel-servidor" name="servidor" required maxlength="200" value="{{ servidor }}"
+               placeholder="http://192.168.1.20:8050"></div>
+      <button class="btn btn-primario" type="submit">Generar código</button>
+    </form>
+  </section>
+
+  <section class="tarjeta">
+    <header><div><div class="etiqueta-hud">Acceso</div><h2>Celulares vinculados</h2></div></header>
+    {% if dispositivos %}
+    <div class="tabla-env"><table>
+      <thead><tr><th>Celular</th><th>Usuario</th><th>Último uso</th><th></th></tr></thead>
+      <tbody>
+      {% for d in dispositivos %}
+        <tr><td>{{ d.nombre }}</td><td class="muted">{{ d.usuario }}</td>
+          <td class="muted">{{ d.ultimo_uso.strftime('%d/%m %H:%M') if d.ultimo_uso else 'aún no' }}</td>
+          <td><form method="post" action="{{ url_for('panel.revocar_celular', dispositivo_id=d.id) }}">{{ csrf_input() }}
+            <button class="btn" type="submit">Desvincular</button></form></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="muted">Todavía no hay celulares vinculados.</p>
+    {% endif %}
+    <p class="muted" style="margin-top:12px;font-size:12.5px">Cada celular tiene su propia llave: si se pierde, desvincúlelo
+      aquí y deja de funcionar al instante. El servidor guarda solo la huella de la llave, nunca la llave.</p>
+  </section>
+</div>
+{% endblock %}

@@ -8,6 +8,8 @@ psycopg[binary]>=3.2
 numpy>=1.26
 # Reconoce el proveedor del correo (Google Workspace, Microsoft 365, hosting) para conectarlo solo con la clave
 dnspython>=2.6
+# Código QR para vincular la app MailSentry Mobile (Python puro)
+segno>=1.6
 # Importar la lista de personal desde Excel
 openpyxl>=3.1
 # Lectura segura de XML (Excel): protege contra archivos XML maliciosos

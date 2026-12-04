@@ -22,7 +22,8 @@ from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES
 from ..ingesta import imap, vigilante
 from ..util import a_local, ahora, desarmar_texto, zona
 from .rutas_auth import validar_password
-from .seguridad import ROLES, cfg, direccion_publica, limitador_archivos, limitador_asistente, limitador_buzones, requiere_rol
+from .seguridad import (ROLES, cfg, direccion_publica, limitador_archivos, limitador_asistente, limitador_buzones,
+                        requiere_rol, tiene_rol)
 
 bp = Blueprint("panel", __name__)
 POR_PAGINA = 50
@@ -459,6 +460,66 @@ def antivirus():
     return render_template("antivirus.html", informe=informe, defender=av.estado_defender(),
                            tiene_defender=av.ruta_defender() is not None,
                            vt=cfg().virustotal_key != "", abuse=cfg().abuse_key != "")
+
+
+# ------------------------------------------------------------------ celulares (app MailSentry Mobile)
+
+def _datos_celulares() -> dict:
+    from .. import movil
+    from ..db import Dispositivo, Usuario
+
+    with db.sesion() as s:
+        consulta = select(Dispositivo, Usuario.usuario).join(Usuario, Usuario.id == Dispositivo.usuario_id)
+        if not tiene_rol("admin"):
+            consulta = consulta.where(Dispositivo.usuario_id == g.usuario.id)
+        filas = s.execute(consulta.where(Dispositivo.activo.is_(True)).order_by(Dispositivo.creado_en.desc())).all()
+        dispositivos = [{"id": d.id, "nombre": d.nombre, "usuario": u, "creado_en": d.creado_en,
+                         "ultimo_uso": d.ultimo_uso} for d, u in filas]
+    return {"dispositivos": dispositivos, "servidor": movil.url_sugerida(request.host_url, cfg().puerto),
+            "solo_este_equipo": movil.es_local(cfg().host)}
+
+
+@bp.get("/celulares")
+@requiere_rol("lector")
+def celulares():
+    return render_template("celulares.html", vinculo=None, **_datos_celulares())
+
+
+@bp.post("/celulares/vincular")
+@requiere_rol("lector")
+def vincular_celular():
+    """Crea el token del celular y lo muestra una sola vez dentro de un QR."""
+    from .. import movil
+
+    servidor = request.form.get("servidor", "").strip().rstrip("/")[:200]
+    if not re.fullmatch(r"https?://[A-Za-z0-9.\-]+(:\d{1,5})?", servidor):
+        flash("Escriba la dirección del servidor como http://192.168.1.20:8050 o https://seguridad.miempresa.pe", "error")
+        return redirect(url_for("panel.celulares"))
+    with db.sesion() as s:
+        dispositivo, token = movil.crear(s, g.usuario.id, request.form.get("nombre", ""))
+        registrar_evento(s, _usuario(), "celular_vinculado", dispositivo.nombre)
+        s.commit()
+        nombre = dispositivo.nombre
+    enlace = movil.enlace_vinculacion(servidor, token)
+    return render_template("celulares.html", vinculo={"nombre": nombre, "qr": movil.qr_svg(enlace),
+                                                      "servidor": servidor, "token": token},
+                           **_datos_celulares())
+
+
+@bp.post("/celulares/<int:dispositivo_id>/revocar")
+@requiere_rol("lector")
+def revocar_celular(dispositivo_id: int):
+    from ..db import Dispositivo
+
+    with db.sesion() as s:
+        d = s.get(Dispositivo, dispositivo_id)
+        if d is None or (d.usuario_id != g.usuario.id and not tiene_rol("admin")):
+            abort(404)
+        d.activo = False
+        registrar_evento(s, _usuario(), "celular_revocado", d.nombre)
+        s.commit()
+    flash("Celular desvinculado: ya no puede consultar MailSentry.", "ok")
+    return redirect(url_for("panel.celulares"))
 
 
 # ------------------------------------------------------------------ asistente de consultas (IA)
