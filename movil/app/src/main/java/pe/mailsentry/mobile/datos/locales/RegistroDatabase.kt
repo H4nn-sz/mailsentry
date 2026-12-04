@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Una llamada entrante identificada por MailSentry (solo números que no están en la agenda). */
@@ -40,8 +42,34 @@ data class NumeroEmpresaLocal(
     val bloquear: Boolean,
 )
 
+/** Mensaje (SMS, WhatsApp, Telegram…) que MailSentry revisó al llegar y en el que encontró riesgo. */
+@Entity(tableName = "mensajes")
+data class MensajeRevisado(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val aplicacion: String, // SMS, WhatsApp, Telegram…
+    val remitente: String,
+    val extracto: String,   // primeros caracteres, para reconocerlo
+    val enlace: String,
+    val veredicto: String,  // phishing | sospechoso
+    val puntaje: Int,
+    val motivo: String,     // la señal principal
+    val fecha: Long = System.currentTimeMillis(),
+)
+
 @Dao
 interface RegistroDao {
+    @Insert
+    suspend fun guardarMensaje(mensaje: MensajeRevisado): Long
+
+    @Query("SELECT * FROM mensajes ORDER BY fecha DESC LIMIT 50")
+    fun mensajes(): Flow<List<MensajeRevisado>>
+
+    @Query("DELETE FROM mensajes WHERE fecha < :antes")
+    suspend fun limpiarMensajesAntiguos(antes: Long)
+
+    @Query("DELETE FROM mensajes")
+    suspend fun borrarMensajes()
+
     @Insert
     suspend fun registrar(llamada: LlamadaRegistrada): Long
 
@@ -78,15 +106,25 @@ interface RegistroDao {
  * Base aparte de la lista de bloqueo (SentryDatabase): así agregar el historial no obliga a migrar
  * ni arriesga los números que el usuario ya bloqueó.
  */
-@Database(entities = [LlamadaRegistrada::class, NumeroEmpresaLocal::class], version = 1, exportSchema = false)
+@Database(entities = [LlamadaRegistrada::class, NumeroEmpresaLocal::class, MensajeRevisado::class], version = 2, exportSchema = false)
 abstract class RegistroDatabase : RoomDatabase() {
     abstract fun registroDao(): RegistroDao
 
     companion object {
         @Volatile private var instancia: RegistroDatabase? = null
 
+        /** 1.4.0: tabla de mensajes revisados; el historial de llamadas se conserva. */
+        private val MIGRACION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `mensajes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`aplicacion` TEXT NOT NULL, `remitente` TEXT NOT NULL, `extracto` TEXT NOT NULL, `enlace` TEXT NOT NULL, " +
+                    "`veredicto` TEXT NOT NULL, `puntaje` INTEGER NOT NULL, `motivo` TEXT NOT NULL, `fecha` INTEGER NOT NULL)")
+            }
+        }
+
         fun obtener(context: Context): RegistroDatabase = instancia ?: synchronized(this) {
             instancia ?: Room.databaseBuilder(context.applicationContext, RegistroDatabase::class.java, "mailsentry_registro.db")
+                .addMigrations(MIGRACION_1_2)
                 .build().also { instancia = it }
         }
     }

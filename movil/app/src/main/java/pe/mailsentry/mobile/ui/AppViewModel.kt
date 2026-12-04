@@ -18,6 +18,8 @@ import pe.mailsentry.mobile.datos.remotos.ResultadoArchivo
 import pe.mailsentry.mobile.datos.remotos.ResultadoEnlace
 import pe.mailsentry.mobile.dominio.gestor.AnalizadorArchivos
 import pe.mailsentry.mobile.dominio.gestor.AnalizadorEnlaces
+import pe.mailsentry.mobile.dominio.gestor.AnalizadorMensajes
+import pe.mailsentry.mobile.dominio.gestor.AsistenteLocal
 import pe.mailsentry.mobile.dominio.modelo.EvaluacionLlamada
 
 enum class Pestana { INICIO, REVISAR, LLAMADAS, ASISTENTE }
@@ -78,6 +80,22 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
     fun cambiarRechazarWangiri(valor: Boolean) {
         app.rechazarWangiri = valor
         rechazarWangiri = valor
+    }
+
+    var ventanaEnLlamadas by mutableStateOf(app.ventanaEnLlamadas)
+        private set
+
+    fun cambiarVentanaEnLlamadas(valor: Boolean) {
+        app.ventanaEnLlamadas = valor
+        ventanaEnLlamadas = valor
+    }
+
+    /** Pantalla de permisos: la primera vez como bienvenida, luego desde Inicio o el escudo de arriba. */
+    var mostrarPermisos by mutableStateOf(!app.bienvenidaVista)
+
+    fun cerrarPermisos() {
+        app.bienvenidaVista = true
+        mostrarPermisos = false
     }
 
     fun bloquear(numero: String) = viewModelScope.launch {
@@ -181,7 +199,17 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         return !t.contains("://") && !t.contains('.') && t.count { it.isDigit() } >= 6 && t.all { it.isDigit() || it in "+ -()" }
     }
 
-    fun revisarTexto(texto: String = entrada) {
+    /** Solo un enlace, sin más texto alrededor. */
+    private fun esSoloEnlace(texto: String): Boolean {
+        val enlace = AnalizadorEnlaces.extraerEnlace(texto) ?: return !texto.contains(' ') && texto.contains('.')
+        return texto.replace(enlace, "").replace(enlace.removePrefix("https://"), "").isBlank()
+    }
+
+    /**
+     * Revisa lo que se pegó o escaneó: un número, un enlace suelto o un mensaje completo (SMS, WhatsApp).
+     * @param origen «qr» si viene de un código QR.
+     */
+    fun revisarTexto(texto: String = entrada, origen: String? = null) {
         val t = texto.trim()
         if (t.isBlank()) return
         entrada = t
@@ -190,22 +218,26 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
         viewModelScope.launch {
             revisando = true
             try {
-                if (pareceTelefono(t)) {
+                if (origen == null && pareceTelefono(t)) {
                     resultadoTelefono = app.repositorio.evaluarNumero(t)
                     return@launch
                 }
-                val enlace = AnalizadorEnlaces.extraerEnlace(t) ?: t
-                val local = AnalizadorEnlaces.analizar(enlace)
+                val local = when {
+                    origen == "qr" -> AnalizadorMensajes.analizar(t, "qr")
+                    esSoloEnlace(t) -> AnalizadorEnlaces.analizar(t)
+                    else -> AnalizadorMensajes.analizar(t, "mensaje")
+                }
                 val cliente = app.cliente()
-                resultadoEnlace = if (cliente == null) {
-                    avisoRevision = "Revisión rápida en el celular. Vincúlelo con su empresa para el análisis completo."
+                resultadoEnlace = if (cliente == null || !local.url.startsWith("http")) {
                     local
                 } else try {
                     val remoto = cliente.verificarEnlace(local.url)
                     // Se muestra el más grave: el servidor sabe más, pero la revisión local no se ignora
-                    if (local.puntaje > remoto.puntaje) local else remoto
+                    if (local.puntaje >= remoto.puntaje) local
+                    else remoto.copy(origen = local.origen, probabilidadIa = local.probabilidadIa,
+                        senales = (remoto.senales + local.senales).distinctBy { it.titulo }.sortedByDescending { it.puntos })
                 } catch (e: ErrorServidor) {
-                    avisoRevision = "${e.message} Se muestra la revisión rápida del celular."
+                    avisoRevision = "${e.message} Se muestra la revisión del celular."
                     local
                 }
             } finally {
@@ -213,6 +245,8 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
             }
         }
     }
+
+    fun borrarMensajes() = viewModelScope.launch { app.repositorio.borrarMensajes() }
 
     fun revisarArchivo(nombre: String, datos: ByteArray?) {
         pestana = Pestana.REVISAR
@@ -243,15 +277,20 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
 
     // ------------------------------------------------------------------ asistente
 
+    /**
+     * Sin empresa, o si pega un mensaje para revisar: responde el asistente del celular (IA local, sin internet).
+     * Con el celular vinculado, las preguntas van a la IA privada del servidor; si no responde, contesta el del celular.
+     */
     fun preguntar(pregunta: String, correoId: Int? = null) {
         val p = pregunta.trim()
         val cliente = app.cliente()
         if (p.isBlank() || preguntando) return
         pestana = Pestana.ASISTENTE
         chat.add(MensajeChat(true, p))
-        if (cliente == null) {
-            chat.add(MensajeChat(false, "Para responderle necesito conectarme con el MailSentry de su empresa. " +
-                "Vincule el celular desde la pestaña Inicio."))
+        val esMensaje = correoId == null && (AnalizadorEnlaces.extraerEnlace(p) != null || p.length > 60 && !p.endsWith("?"))
+        if (cliente == null || esMensaje) {
+            val (texto, nota) = AsistenteLocal.responder(p)
+            chat.add(MensajeChat(false, texto, nota))
             return
         }
         val historial = chat.dropLast(1).map { (if (it.deUsuario) "usuario" else "asistente") to it.texto }
@@ -259,10 +298,11 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
             preguntando = true
             try {
                 val r = cliente.preguntar(p, correoId, historial)
-                val nota = if (r.fuente == "ia" && r.modelo != null) "IA local · ${r.modelo}" else "Análisis de MailSentry"
+                val nota = if (r.fuente == "ia" && r.modelo != null) "IA de su empresa · ${r.modelo}" else "Análisis de MailSentry"
                 chat.add(MensajeChat(false, r.texto, (listOf(nota) + r.avisos).joinToString(" · ")))
             } catch (e: ErrorServidor) {
-                chat.add(MensajeChat(false, e.message ?: "No se pudo consultar al asistente."))
+                val (texto, nota) = AsistenteLocal.responder(p)
+                chat.add(MensajeChat(false, texto, "$nota · el servidor no respondió"))
             } finally {
                 preguntando = false
             }

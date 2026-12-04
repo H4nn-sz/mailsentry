@@ -49,6 +49,8 @@ data class ResultadoEnlace(
     val recomendacion: String,
     val senales: List<Senal>,
     val enServidor: Boolean,
+    val origen: String = "enlace", // enlace | mensaje | qr
+    val probabilidadIa: Int? = null, // % de fraude según la IA del celular (solo mensajes)
 )
 
 data class MotorArchivo(val motor: String, val estado: String, val detalle: String)

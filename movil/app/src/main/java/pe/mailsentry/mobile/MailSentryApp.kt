@@ -60,8 +60,27 @@ class MailSentryApp : Application() {
         get() = ajustes.getBoolean("rechazar_wangiri", false)
         set(valor) = ajustes.edit().putBoolean("rechazar_wangiri", valor).apply()
 
+    /** Revisar los SMS y mensajes de WhatsApp/Telegram al llegar (si se dieron los permisos). */
+    var revisarMensajes: Boolean
+        get() = ajustes.getBoolean("revisar_mensajes", true)
+        set(valor) = ajustes.edit().putBoolean("revisar_mensajes", valor).apply()
+
+    /** Ventana flotante sobre la llamada entrante, como Truecaller (si se dio el permiso). */
+    var ventanaEnLlamadas: Boolean
+        get() = ajustes.getBoolean("ventana_llamadas", true)
+        set(valor) = ajustes.edit().putBoolean("ventana_llamadas", valor).apply()
+
+    /** La bienvenida con los permisos se muestra una vez; luego se llega desde Inicio. */
+    var bienvenidaVista: Boolean
+        get() = ajustes.getBoolean("bienvenida_vista", false)
+        set(valor) = ajustes.edit().putBoolean("bienvenida_vista", valor).apply()
+
+    val mensajesRevisados: Int get() = ajustes.getInt("mensajes_revisados", 0)
+
+    fun contarMensajeRevisado() = ajustes.edit().putInt("mensajes_revisados", mensajesRevisados + 1).apply()
+
     private fun crearCanalesNotificacion() {
-        val canal = NotificationChannel(
+        val llamadas = NotificationChannel(
             CANAL_ID_LLAMADAS,
             getString(R.string.canal_alertas_nombre),
             NotificationManager.IMPORTANCE_HIGH
@@ -70,11 +89,16 @@ class MailSentryApp : Application() {
             enableVibration(true)
             setShowBadge(true)
         }
-        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(canal)
+        val mensajes = NotificationChannel(CANAL_ID_MENSAJES, "Mensajes peligrosos", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Aviso cuando un SMS o mensaje de WhatsApp trae una estafa o un enlace falso."
+            enableVibration(true)
+        }
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannels(listOf(llamadas, mensajes))
     }
 
     companion object {
         const val CANAL_ID_LLAMADAS = "mailsentry_llamadas_canal"
+        const val CANAL_ID_MENSAJES = "mailsentry_mensajes_canal"
         lateinit var instancia: MailSentryApp
             private set
     }

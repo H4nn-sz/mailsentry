@@ -28,6 +28,16 @@ import pe.mailsentry.mobile.dominio.gestor.AnalizadorEnlaces
 import pe.mailsentry.mobile.dominio.modelo.EvaluacionLlamada
 import pe.mailsentry.mobile.dominio.modelo.InformacionTelefono
 import pe.mailsentry.mobile.dominio.modelo.NivelRiesgo
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import pe.mailsentry.mobile.datos.locales.MensajeRevisado
+import pe.mailsentry.mobile.dominio.gestor.AnalizadorMensajes
+import pe.mailsentry.mobile.dominio.gestor.AsistenteLocal
+import pe.mailsentry.mobile.ui.Marca
+import pe.mailsentry.mobile.ui.pantallas.PantallaPermisos
+import pe.mailsentry.mobile.ui.pantallas.Permiso
+import pe.mailsentry.mobile.ui.pantallas.Resumen
 import pe.mailsentry.mobile.ui.BarraInferior
 import pe.mailsentry.mobile.ui.MensajeChat
 import pe.mailsentry.mobile.ui.Pestana
@@ -46,11 +56,14 @@ class CapturasTest {
 
     @get:Rule val compose = createComposeRule()
 
-    private fun capturar(nombre: String, pestana: Pestana, contenido: @Composable () -> Unit) {
+    @OptIn(ExperimentalMaterial3Api::class)
+    private fun capturar(nombre: String, pestana: Pestana?, contenido: @Composable () -> Unit) {
         compose.setContent {
             MailSentryTheme {
-                Scaffold(containerColor = FondoOscuro, bottomBar = { BarraInferior(pestana) {} }) { relleno ->
-                    Column(Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(16.dp)) { contenido() }
+                Scaffold(containerColor = FondoOscuro,
+                    topBar = { TopAppBar(title = { Marca() }, colors = TopAppBarDefaults.topAppBarColors(containerColor = FondoOscuro)) },
+                    bottomBar = { if (pestana != null) BarraInferior(pestana) {} }) { relleno ->
+                    Column(Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) { contenido() }
                 }
             }
         }
@@ -59,7 +72,40 @@ class CapturasTest {
 
     @Test
     fun inicioSinVincular() = capturar("1_inicio_sin_vincular", Pestana.INICIO) {
-        PantallaInicio(false, null, emptyList(), false, null, {}, {}, {}, {})
+        PantallaInicio(false, null, emptyList(), false, null, {}, {}, {}, {},
+            concedidos = setOf(Permiso.LLAMADAS, Permiso.VENTANA, Permiso.NOTIFICACIONES, Permiso.SMS, Permiso.CONTACTOS, Permiso.TELEFONO),
+            resumen = Resumen(llamadas = 14, detenidas = 3, mensajes = 212, estafas = 2))
+    }
+
+    @Test
+    fun inicioIncompleto() = capturar("0_inicio_incompleto", Pestana.INICIO) {
+        PantallaInicio(false, null, emptyList(), false, null, {}, {}, {}, {}, concedidos = setOf(Permiso.CONTACTOS))
+    }
+
+    @Test
+    fun bienvenidaPermisos() = capturar("9_bienvenida_permisos", null) {
+        PantallaPermisos(setOf(Permiso.CONTACTOS, Permiso.NOTIFICACIONES), primeraVez = true, {}, {}, {}, {})
+    }
+
+    @Test
+    fun revisarMensaje() = capturar("3b_revisar_mensaje", Pestana.REVISAR) {
+        val sms = "BCP: Su cuenta fue suspendida. Ingrese a https://bcp-verifica.top/login para reactivarla hoy"
+        PantallaRevisar(sms, {}, false, null, AnalizadorMensajes.analizar(sms), null, null, {}, {}, {},
+            mensajes = listOf(MensajeRevisado(1, "WhatsApp", "+51 912 000 111", "Hola, te yapee 150 soles por error, me los devuelves porfa",
+                "", "phishing", 80, "«Le deposité por error»", 1_764_800_000_000L - 3_600_000L)),
+            ahora = 1_764_800_000_000L)
+    }
+
+    @Test
+    fun asistenteSinEmpresa() = capturar("6b_asistente_celular", Pestana.ASISTENTE) {
+        val pregunta = "Interbank: detectamos un consumo, ingrese a https://interbank-alerta.click para anularlo"
+        val (respuesta, nota) = AsistenteLocal.responder(pregunta)
+        PantallaAsistente(listOf(MensajeChat(true, pregunta), MensajeChat(false, respuesta, nota)), false, false) {}
+    }
+
+    @Test
+    fun asistenteVacio() = capturar("6c_asistente_vacio", Pestana.ASISTENTE) {
+        PantallaAsistente(emptyList(), false, false) {}
     }
 
     @Test

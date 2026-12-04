@@ -7,6 +7,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import pe.mailsentry.mobile.datos.locales.ContactosHelper
 import pe.mailsentry.mobile.datos.locales.ListaNegraDao
 import pe.mailsentry.mobile.datos.locales.LlamadaRegistrada
+import pe.mailsentry.mobile.datos.locales.MensajeRevisado
 import pe.mailsentry.mobile.datos.locales.NumeroBloqueado
 import pe.mailsentry.mobile.datos.locales.RegistroDao
 import pe.mailsentry.mobile.datos.remotos.ClienteMailSentry
@@ -149,6 +150,17 @@ class ReputacionRepositorio(
     }
 
     fun historial() = registroDao.historial()
+
+    // ---------------------------------------------------------------- mensajes revisados al llegar
+
+    fun mensajes() = registroDao.mensajes()
+
+    suspend fun guardarMensaje(m: MensajeRevisado) = withContext(Dispatchers.IO) {
+        registroDao.guardarMensaje(m)
+        registroDao.limpiarMensajesAntiguos(System.currentTimeMillis() - 30L * 24 * 3600 * 1000)
+    }
+
+    suspend fun borrarMensajes() = withContext(Dispatchers.IO) { registroDao.borrarMensajes() }
 
     suspend fun borrarHistorial() = withContext(Dispatchers.IO) { registroDao.borrarHistorial() }
 

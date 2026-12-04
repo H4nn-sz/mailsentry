@@ -2,32 +2,47 @@ package pe.mailsentry.mobile.ui
 
 import android.Manifest
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.GppGood
+import androidx.compose.material.icons.filled.GppMaybe
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -44,10 +59,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -55,35 +75,50 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pe.mailsentry.mobile.MailSentryApp
+import pe.mailsentry.mobile.servicio.LectorNotificaciones
 import pe.mailsentry.mobile.ui.pantallas.DialogoCorreo
 import pe.mailsentry.mobile.ui.pantallas.PantallaAsistente
 import pe.mailsentry.mobile.ui.pantallas.PantallaInicio
 import pe.mailsentry.mobile.ui.pantallas.PantallaLlamadas
+import pe.mailsentry.mobile.ui.pantallas.PantallaPermisos
 import pe.mailsentry.mobile.ui.pantallas.PantallaRevisar
+import pe.mailsentry.mobile.ui.pantallas.Permiso
+import pe.mailsentry.mobile.ui.pantallas.Resumen
+import pe.mailsentry.mobile.ui.tema.ColorIa
 import pe.mailsentry.mobile.ui.tema.FondoOscuro
 import pe.mailsentry.mobile.ui.tema.MailSentryTheme
 import pe.mailsentry.mobile.ui.tema.NaranjaAcento
+import pe.mailsentry.mobile.ui.tema.NaranjaOscuro
 import pe.mailsentry.mobile.ui.tema.SuperficieOscura
+import pe.mailsentry.mobile.ui.tema.TextoPrincipal
 import pe.mailsentry.mobile.ui.tema.TextoSecundario
+import pe.mailsentry.mobile.ui.tema.VerdeSeguro
 
 class MainActivity : ComponentActivity() {
 
     private val vm: AppViewModel by viewModels()
-    private var tieneRol by mutableStateOf(false)
+    private var concedidos by mutableStateOf<Set<Permiso>>(emptySet())
+    private var mensajesRevisados by mutableStateOf(0)
     private var qrParaVincular = false
 
-    private val rolLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { actualizarRol() }
-    private val permisosLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    /** «Activar toda la protección»: se piden uno tras otro los permisos que faltan, una vez cada uno. */
+    private var guiado = false
+    private val yaPedidos = mutableSetOf<Permiso>()
+    private var esperandoAjustes = false
+
+    private val rolLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { actualizarPermisos(); seguirGuiado() }
+    private val permisosLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { actualizarPermisos(); seguirGuiado() }
     private val archivoLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(::revisarArchivo) }
     private val qrLauncher = registerForActivityResult(ScanContract()) { resultado ->
         val texto = resultado.contents ?: return@registerForActivityResult
-        if (qrParaVincular || texto.startsWith("mailsentry://")) vm.vincular(texto) else vm.revisarTexto(texto)
+        if (qrParaVincular || texto.startsWith("mailsentry://")) vm.vincular(texto) else vm.revisarTexto(texto, "qr")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // La app siempre es oscura: iconos claros en las barras del sistema, aunque el teléfono use tema claro
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        actualizarRol()
+        actualizarPermisos()
         if (savedInstanceState == null) procesarIntent(intent)
         setContent { MailSentryTheme { Aplicacion() } }
     }
@@ -95,14 +130,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        actualizarRol()
+        actualizarPermisos()
+        // Al volver de una pantalla de Ajustes (ventana flotante, lector de notificaciones) sigue el recorrido
+        if (guiado && esperandoAjustes) {
+            esperandoAjustes = false
+            window.decorView.postDelayed({ seguirGuiado() }, 350)
+        }
     }
 
-    /** Lo que llega desde «Compartir» (WhatsApp, SMS, Gmail) o desde el enlace de vinculación. */
+    /** Lo que llega desde «Compartir» (WhatsApp, SMS, Gmail), desde un aviso o desde el enlace de vinculación. */
     private fun procesarIntent(intent: Intent?) {
         intent?.getStringExtra("numero_analizado")?.let { numero ->
-            vm.pestana = Pestana.REVISAR
+            vm.mostrarPermisos = false
             vm.revisarTexto(numero)
+            return
+        }
+        intent?.getStringExtra("mensaje_analizado")?.let { mensaje ->
+            vm.mostrarPermisos = false
+            vm.revisarTexto(mensaje)
             return
         }
         when (intent?.action) {
@@ -111,6 +156,7 @@ class MainActivity : ComponentActivity() {
                 val adjunto = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
                 val texto = intent.getStringExtra(Intent.EXTRA_TEXT)
+                vm.mostrarPermisos = false
                 when {
                     adjunto != null -> revisarArchivo(adjunto)
                     !texto.isNullOrBlank() -> vm.revisarTexto(texto)
@@ -145,28 +191,104 @@ class MainActivity : ComponentActivity() {
         qrParaVincular = paraVincular
         qrLauncher.launch(ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            setPrompt(if (paraVincular) "Apunte al código de Celulares en el panel de MailSentry" else "Apunte al código QR que quiere revisar")
+            setPrompt(if (paraVincular) "Apunte al código de Celulares en el panel de MailSentry" else "Apunte al código QR: se revisa antes de abrir nada")
             setBeepEnabled(false)
             setOrientationLocked(true)
         })
     }
 
-    private fun actualizarRol() {
+    // ------------------------------------------------------------------ permisos
+
+    private fun tiene(permiso: String) = ContextCompat.checkSelfPermission(this, permiso) == PackageManager.PERMISSION_GRANTED
+
+    private fun actualizarPermisos() {
         val rm = getSystemService(Context.ROLE_SERVICE) as? RoleManager
-        tieneRol = rm?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        concedidos = buildSet {
+            if (rm?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true) add(Permiso.LLAMADAS)
+            if (Settings.canDrawOverlays(this@MainActivity)) add(Permiso.VENTANA)
+            if (tiene(Manifest.permission.READ_PHONE_STATE)) add(Permiso.TELEFONO)
+            if (tiene(Manifest.permission.READ_CONTACTS)) add(Permiso.CONTACTOS)
+            if (NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled() &&
+                (Build.VERSION.SDK_INT < 33 || tiene(Manifest.permission.POST_NOTIFICATIONS))) add(Permiso.NOTIFICACIONES)
+            if (tiene(Manifest.permission.RECEIVE_SMS)) add(Permiso.SMS)
+            if (packageName in NotificationManagerCompat.getEnabledListenerPackages(this@MainActivity)) add(Permiso.MENSAJERIA)
+            if (tiene(Manifest.permission.CAMERA)) add(Permiso.CAMARA)
+        }
+        mensajesRevisados = (application as MailSentryApp).mensajesRevisados
     }
 
-    private fun solicitarRol() {
-        val rm = getSystemService(Context.ROLE_SERVICE) as RoleManager
-        if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) rolLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
-        else Toast.makeText(this, "Este teléfono no permite filtrar llamadas a otras apps.", Toast.LENGTH_LONG).show()
+    private fun activarTodo() {
+        guiado = true
+        yaPedidos.clear()
+        seguirGuiado()
     }
 
-    private fun solicitarPermisos() {
-        val permisos = mutableListOf(Manifest.permission.READ_CONTACTS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permisos += Manifest.permission.POST_NOTIFICATIONS
-        permisosLauncher.launch(permisos.toTypedArray())
+    private fun seguirGuiado() {
+        if (!guiado) return
+        val siguiente = Permiso.entries.firstOrNull { it !in concedidos && it !in yaPedidos }
+        if (siguiente == null) {
+            guiado = false
+            if (Permiso.entries.all { it in concedidos }) vm.mensaje = "Listo: la protección completa está activa."
+            return
+        }
+        // Los permisos normales de Android se piden todos juntos en un solo paso
+        val enLote = setOf(Permiso.TELEFONO, Permiso.CONTACTOS, Permiso.NOTIFICACIONES, Permiso.SMS, Permiso.CAMARA)
+        if (siguiente in enLote) yaPedidos += enLote else yaPedidos += siguiente
+        activar(siguiente, enLote = siguiente in enLote)
     }
+
+    private fun activar(p: Permiso, enLote: Boolean = false) {
+        try {
+            when (p) {
+                Permiso.LLAMADAS -> {
+                    val rm = getSystemService(Context.ROLE_SERVICE) as RoleManager
+                    if (rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) rolLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                    else { Toast.makeText(this, "Este teléfono no permite identificar llamadas con otras apps.", Toast.LENGTH_LONG).show(); seguirGuiado() }
+                }
+                Permiso.VENTANA -> {
+                    esperandoAjustes = true
+                    if (guiado) Toast.makeText(this, "Active «Permitir mostrar sobre otras apps» y vuelva", Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                }
+                Permiso.MENSAJERIA -> {
+                    esperandoAjustes = true
+                    if (guiado) Toast.makeText(this, "Active MailSentry en la lista y vuelva", Toast.LENGTH_LONG).show()
+                    val intent = if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(this, LectorNotificaciones::class.java).flattenToString())
+                    else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    try { startActivity(intent) } catch (_: ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                }
+                else -> {
+                    val lista = if (enLote) listOf(Permiso.TELEFONO, Permiso.CONTACTOS, Permiso.NOTIFICACIONES, Permiso.SMS, Permiso.CAMARA)
+                        .filter { it !in concedidos } else listOf(p)
+                    val permisos = lista.flatMap { permisosDe(it) }
+                    if (permisos.isEmpty()) {
+                        // Avisos apagados desde Ajustes (no por permiso): se abre la pantalla de avisos de la app
+                        if (p == Permiso.NOTIFICACIONES) esperandoAjustes = true
+                        if (p == Permiso.NOTIFICACIONES) startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                        else seguirGuiado()
+                    } else permisosLauncher.launch(permisos.toTypedArray())
+                }
+            }
+        } catch (_: ActivityNotFoundException) {
+            abrirAjustesApp()
+        }
+    }
+
+    private fun permisosDe(p: Permiso): List<String> = when (p) {
+        Permiso.TELEFONO -> listOf(Manifest.permission.READ_PHONE_STATE)
+        Permiso.CONTACTOS -> listOf(Manifest.permission.READ_CONTACTS)
+        Permiso.NOTIFICACIONES -> if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+        Permiso.SMS -> listOf(Manifest.permission.RECEIVE_SMS)
+        Permiso.CAMARA -> listOf(Manifest.permission.CAMERA)
+        else -> emptyList()
+    }
+
+    private fun abrirAjustesApp() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    }
+
+    // ------------------------------------------------------------------ interfaz
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -174,38 +296,57 @@ class MainActivity : ComponentActivity() {
         val app = application as MailSentryApp
         val bloqueados by app.repositorio.listaNegra().collectAsState(initial = emptyList())
         val historial by app.repositorio.historial().collectAsState(initial = emptyList())
+        val mensajes by app.repositorio.mensajes().collectAsState(initial = emptyList())
         val totalDirectorio by app.repositorio.totalDirectorio().collectAsState(initial = 0)
         val avisos = remember { SnackbarHostState() }
 
         LaunchedEffect(vm.mensaje) {
             vm.mensaje?.let { avisos.showSnackbar(it); vm.mensaje = null }
         }
+        BackHandler(enabled = vm.mostrarPermisos && app.bienvenidaVista) { vm.cerrarPermisos() }
+        BackHandler(enabled = !vm.mostrarPermisos && vm.pestana != Pestana.INICIO) { vm.pestana = Pestana.INICIO }
 
+        val completo = Permiso.entries.filter { it.esencial }.all { it in concedidos }
         Scaffold(
             containerColor = FondoOscuro,
             snackbarHost = { SnackbarHost(avisos) },
             topBar = {
                 TopAppBar(
-                    title = {
-                        Row {
-                            Text("MailSentry", fontWeight = FontWeight.Bold, color = NaranjaAcento, fontSize = 20.sp)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Mobile", color = TextoSecundario, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
+                    title = { Marca() },
+                    actions = {
+                        IconButton(onClick = { vm.mostrarPermisos = true }) {
+                            Icon(if (completo) Icons.Default.GppGood else Icons.Default.GppMaybe, "Permisos de protección",
+                                tint = if (completo) VerdeSeguro else NaranjaAcento)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = FondoOscuro),
                 )
             },
-            bottomBar = { BarraInferior(vm.pestana) { vm.pestana = it } },
+            bottomBar = { if (!vm.mostrarPermisos) BarraInferior(vm.pestana) { vm.pestana = it } },
         ) { relleno ->
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(16.dp),
+            Column(
+                Modifier.fillMaxSize().padding(relleno).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
+                if (vm.mostrarPermisos) {
+                    PantallaPermisos(concedidos, primeraVez = !app.bienvenidaVista, onActivarTodo = ::activarTodo,
+                        onActivar = { guiado = false; activar(it, enLote = false) }, onAjustesApp = ::abrirAjustesApp,
+                        onContinuar = { vm.cerrarPermisos() })
+                    return@Column
+                }
                 when (vm.pestana) {
                     Pestana.INICIO -> PantallaInicio(
                         vinculado = vm.vinculado, info = vm.info, amenazas = vm.amenazas, cargando = vm.cargando,
                         error = vm.errorServidor, onEscanearVinculo = { escanearQr(true) }, onRefrescar = vm::refrescar,
                         onAbrirCorreo = vm::abrirCorreo, onDesvincular = vm::desvincular, onIrA = { vm.pestana = it },
+                        concedidos = concedidos,
+                        resumen = Resumen(
+                            llamadas = historial.size,
+                            detenidas = historial.count { it.accion != "permitida" || it.nivel == "PELIGROSO" },
+                            mensajes = mensajesRevisados,
+                            estafas = mensajes.size,
+                        ),
+                        onPermisos = { vm.mostrarPermisos = true }, onEscanearQr = { escanearQr(false) },
+                        onElegirArchivo = { archivoLauncher.launch("*/*") },
                     )
                     Pestana.REVISAR -> PantallaRevisar(
                         entrada = vm.entrada, onEntrada = { vm.entrada = it }, revisando = vm.revisando, aviso = vm.avisoRevision,
@@ -213,14 +354,17 @@ class MainActivity : ComponentActivity() {
                         onRevisar = { vm.revisarTexto() }, onEscanearQr = { escanearQr(false) },
                         onElegirArchivo = { archivoLauncher.launch("*/*") },
                         vinculado = vm.vinculado, onReportarNumero = { vm.reportarEstafa(it) },
+                        mensajes = mensajes, onAbrirMensaje = { vm.revisarTexto(it) }, onBorrarMensajes = { vm.borrarMensajes() },
                     )
                     Pestana.LLAMADAS -> PantallaLlamadas(
-                        tieneRol = tieneRol, identificarTodas = vm.identificarTodas, rechazarWangiri = vm.rechazarWangiri,
+                        tieneRol = Permiso.LLAMADAS in concedidos, identificarTodas = vm.identificarTodas, rechazarWangiri = vm.rechazarWangiri,
                         historial = historial, bloqueados = bloqueados, vinculado = vm.vinculado, empresa = vm.info?.empresa,
-                        totalDirectorio = totalDirectorio, onActivar = ::solicitarRol, onPermisos = ::solicitarPermisos,
+                        totalDirectorio = totalDirectorio, onActivar = { activar(Permiso.LLAMADAS) }, onPermisos = { vm.mostrarPermisos = true },
                         onIdentificarTodas = vm::cambiarIdentificarTodas, onRechazarWangiri = vm::cambiarRechazarWangiri,
                         onReportar = { vm.reportarEstafa(it) }, onBloquear = { vm.bloquear(it) },
                         onQuitar = { vm.quitarBloqueo(it) }, onBorrarHistorial = { vm.borrarHistorial() },
+                        ventanaEnLlamadas = vm.ventanaEnLlamadas, puedeVentana = Permiso.VENTANA in concedidos,
+                        onVentana = vm::cambiarVentanaEnLlamadas,
                     )
                     Pestana.ASISTENTE -> PantallaAsistente(vm.chat, vm.preguntando, vm.vinculado) { vm.preguntar(it) }
                 }
@@ -235,19 +379,36 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Logotipo: escudo naranja y el nombre. */
+@Composable
+fun Marca() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Brush.linearGradient(listOf(NaranjaAcento, NaranjaOscuro))),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Shield, null, tint = TextoPrincipal, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("MailSentry", fontWeight = FontWeight.Bold, color = TextoPrincipal, fontSize = 19.sp, lineHeight = 20.sp)
+            Text("Llamadas · Mensajes · Antivirus", color = TextoSecundario, fontSize = 11.5.sp, lineHeight = 13.sp)
+        }
+    }
+}
+
 @Composable
 fun BarraInferior(actual: Pestana, onCambiar: (Pestana) -> Unit) {
-    NavigationBar(containerColor = SuperficieOscura) {
-        val colores = NavigationBarItemDefaults.colors(selectedIconColor = NaranjaAcento, selectedTextColor = NaranjaAcento,
-            indicatorColor = NaranjaAcento.copy(alpha = 0.15f))
+    NavigationBar(containerColor = SuperficieOscura, tonalElevation = 0.dp) {
         listOf(
             Triple(Pestana.INICIO, "Inicio", Icons.Default.Home),
-            Triple(Pestana.REVISAR, "Revisar", Icons.Default.Security),
+            Triple(Pestana.REVISAR, "Revisar", Icons.Default.TravelExplore),
             Triple(Pestana.LLAMADAS, "Llamadas", Icons.Default.Call),
-            Triple(Pestana.ASISTENTE, "Asistente", Icons.Default.Forum),
+            Triple(Pestana.ASISTENTE, "IA", Icons.Default.AutoAwesome),
         ).forEach { (pestana, texto, icono) ->
+            val color = if (pestana == Pestana.ASISTENTE) ColorIa else NaranjaAcento
             NavigationBarItem(selected = actual == pestana, onClick = { onCambiar(pestana) },
-                icon = { Icon(icono, null) }, label = { Text(texto) }, colors = colores)
+                icon = { Icon(icono, null) }, label = { Text(texto, fontWeight = if (actual == pestana) FontWeight.Bold else FontWeight.Normal) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = color, selectedTextColor = color,
+                    indicatorColor = color.copy(alpha = 0.16f), unselectedIconColor = TextoSecundario, unselectedTextColor = TextoSecundario))
         }
     }
 }

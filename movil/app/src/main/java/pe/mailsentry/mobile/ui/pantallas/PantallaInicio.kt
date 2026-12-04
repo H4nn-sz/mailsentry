@@ -1,18 +1,8 @@
 package pe.mailsentry.mobile.ui.pantallas
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import pe.mailsentry.mobile.ui.Pestana
-import pe.mailsentry.mobile.ui.tema.SuperficieVariante
-import pe.mailsentry.mobile.ui.tema.VerdeSeguro
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,10 +10,21 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.GppGood
+import androidx.compose.material.icons.filled.GppMaybe
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -39,6 +40,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,20 +51,37 @@ import androidx.compose.ui.unit.sp
 import pe.mailsentry.mobile.datos.remotos.Amenaza
 import pe.mailsentry.mobile.datos.remotos.DetalleCorreo
 import pe.mailsentry.mobile.datos.remotos.InfoServidor
+import pe.mailsentry.mobile.ui.Anillo
+import pe.mailsentry.mobile.ui.FilaAccion
+import pe.mailsentry.mobile.ui.IconoColor
 import pe.mailsentry.mobile.ui.Insignia
 import pe.mailsentry.mobile.ui.ListaSenales
+import pe.mailsentry.mobile.ui.Pestana
+import pe.mailsentry.mobile.ui.Seccion
 import pe.mailsentry.mobile.ui.Tarjeta
 import pe.mailsentry.mobile.ui.Titulo
 import pe.mailsentry.mobile.ui.tema.BordeOscuro
+import pe.mailsentry.mobile.ui.tema.ColorArchivos
+import pe.mailsentry.mobile.ui.tema.ColorEnlaces
+import pe.mailsentry.mobile.ui.tema.ColorIa
+import pe.mailsentry.mobile.ui.tema.ColorLlamadas
+import pe.mailsentry.mobile.ui.tema.ColorMensajes
+import pe.mailsentry.mobile.ui.tema.ColorQr
 import pe.mailsentry.mobile.ui.tema.NaranjaAcento
+import pe.mailsentry.mobile.ui.tema.NaranjaOscuro
 import pe.mailsentry.mobile.ui.tema.RojoPeligro
+import pe.mailsentry.mobile.ui.tema.SuperficieOscura
 import pe.mailsentry.mobile.ui.tema.TextoPrincipal
 import pe.mailsentry.mobile.ui.tema.TextoSecundario
+import pe.mailsentry.mobile.ui.tema.VerdeSeguro
 
 private val NOMBRES_MOTOR = mapOf(
     "defender" to "Microsoft Defender", "malwarebazaar" to "MalwareBazaar",
     "virustotal" to "VirusTotal", "ia_local" to "IA local",
 )
+
+/** Números de la protección de este celular (últimos 30 días). */
+data class Resumen(val llamadas: Int = 0, val detenidas: Int = 0, val mensajes: Int = 0, val estafas: Int = 0)
 
 @Composable
 fun PantallaInicio(
@@ -73,16 +95,44 @@ fun PantallaInicio(
     onAbrirCorreo: (Int) -> Unit,
     onDesvincular: () -> Unit,
     onIrA: (Pestana) -> Unit = {},
+    concedidos: Set<Permiso> = Permiso.entries.toSet(),
+    resumen: Resumen = Resumen(),
+    onPermisos: () -> Unit = {},
+    onEscanearQr: () -> Unit = {},
+    onElegirArchivo: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        EstadoProteccion(concedidos, onPermisos)
+        Estadisticas(resumen)
+
+        Seccion("Revisar ahora")
+        AccesosRapidos(onIrA, onEscanearQr, onElegirArchivo)
+
+        Seccion("Protección automática")
+        Tarjeta {
+            val llamadas = Permiso.LLAMADAS in concedidos
+            val mensajes = Permiso.SMS in concedidos || Permiso.MENSAJERIA in concedidos
+            FilaAccion(Icons.Default.Call, ColorLlamadas, "Identificador de llamadas",
+                "País, operador y riesgo de cada número. Silencia el Wangiri.", { onIrA(Pestana.LLAMADAS) }) { Estado(llamadas) }
+            HorizontalDivider(color = BordeOscuro.copy(alpha = 0.6f))
+            FilaAccion(Icons.Default.Forum, ColorMensajes, "SMS y WhatsApp",
+                "Avisa al instante si llega un enlace falso o una estafa.", if (mensajes) ({ onIrA(Pestana.REVISAR) }) else onPermisos) { Estado(mensajes) }
+            HorizontalDivider(color = BordeOscuro.copy(alpha = 0.6f))
+            FilaAccion(Icons.Default.AutoAwesome, ColorIa, "IA antiestafas",
+                "Reconoce mensajes de fraude sin internet. Pregúntele qué hacer.", { onIrA(Pestana.ASISTENTE) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextoSecundario)
+            }
+        }
+
         if (!vinculado) {
-            TarjetaPersonal(onIrA)
+            Seccion("Para empresas")
             TarjetaVincular(onEscanearVinculo, cargando)
             return@Column
         }
+        Seccion("Su empresa")
         TarjetaEmpresa(info, cargando, error, onRefrescar)
         Tarjeta {
-            Titulo("Amenazas de los últimos 30 días",
+            Titulo("Correos peligrosos · 30 días",
                 if (amenazas.isEmpty()) "Sin correos sospechosos ni de phishing. Buen trabajo." else "${amenazas.size} correos para tener en cuenta")
             amenazas.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(color = BordeOscuro)
@@ -96,53 +146,115 @@ fun PantallaInicio(
 }
 
 @Composable
-private fun TarjetaPersonal(onIrA: (Pestana) -> Unit) {
-    Tarjeta {
+private fun Estado(activo: Boolean) {
+    Text(if (activo) "Activo" else "Activar", color = if (activo) VerdeSeguro else NaranjaAcento, fontSize = 12.5.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.clip(RoundedCornerShape(99.dp))
+            .background((if (activo) VerdeSeguro else NaranjaAcento).copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp))
+}
+
+@Composable
+private fun EstadoProteccion(concedidos: Set<Permiso>, onPermisos: () -> Unit) {
+    val esenciales = Permiso.entries.filter { it.esencial }
+    val faltan = esenciales.count { it !in concedidos }
+    val completo = faltan == 0
+    val fondo = if (completo) listOf(Color(0xFF0F5132), Color(0xFF0B2A20)) else listOf(NaranjaAcento, NaranjaOscuro)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(fondo)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Titulo("Su protección personal",
-                    "Todo se revisa dentro del celular: sin cuenta, sin anuncios y sin enviar sus datos a nadie.")
+            Anillo(concedidos.size.toFloat() / Permiso.entries.size, if (completo) VerdeSeguro else TextoPrincipal, 72.dp, 7.dp) {
+                Icon(if (completo) Icons.Default.GppGood else Icons.Default.GppMaybe, null, tint = TextoPrincipal, modifier = Modifier.size(32.dp))
             }
-            Icon(Icons.Default.Shield, null, tint = VerdeSeguro, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (completo) "Está protegido" else "Protección incompleta", color = TextoPrincipal, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(if (completo) "Llamadas, mensajes, enlaces y archivos bajo vigilancia."
+                    else "Falta${if (faltan == 1) "" else "n"} $faltan permiso${if (faltan == 1) "" else "s"} para protegerle en llamadas y mensajes.",
+                    color = TextoPrincipal.copy(alpha = 0.85f), fontSize = 13.5.sp, lineHeight = 19.sp)
+            }
         }
-        AccionPersonal(Icons.Default.Link, "Revisar un enlace o mensaje", "De WhatsApp, SMS o un código QR") { onIrA(Pestana.REVISAR) }
-        AccionPersonal(Icons.Default.AttachFile, "Revisar un archivo", "APK y programas disfrazados de PDF o foto") { onIrA(Pestana.REVISAR) }
-        AccionPersonal(Icons.Default.Call, "Proteger mis llamadas", "País de cada número y llamadas Wangiri") { onIrA(Pestana.LLAMADAS) }
-        Text("También puede compartir un mensaje o archivo con MailSentry desde WhatsApp, SMS o Gmail.",
-            color = TextoSecundario, fontSize = 12.5.sp, lineHeight = 17.sp)
+        if (!completo) Button(onClick = onPermisos, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = TextoPrincipal, contentColor = NaranjaOscuro)) {
+            Text("Completar la protección", fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
-private fun AccionPersonal(icono: ImageVector, titulo: String, detalle: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SuperficieVariante).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun Estadisticas(r: Resumen) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Cifra(Modifier.weight(1f), "${r.llamadas}", "llamadas\nidentificadas", ColorLlamadas)
+        Cifra(Modifier.weight(1f), "${r.detenidas + r.estafas}", "estafas\ndetenidas", RojoPeligro)
+        Cifra(Modifier.weight(1f), "${r.mensajes}", "mensajes\nrevisados", ColorMensajes)
+    }
+}
+
+@Composable
+private fun Cifra(modifier: Modifier, valor: String, etiqueta: String, color: Color) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(SuperficieOscura)
+            .border(1.dp, BordeOscuro.copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Icon(icono, null, tint = NaranjaAcento, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(titulo, color = TextoPrincipal, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
-            Text(detalle, color = TextoSecundario, fontSize = 12.sp)
+        Text(valor, color = color, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(etiqueta, color = TextoSecundario, fontSize = 11.5.sp, lineHeight = 14.sp)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccesosRapidos(onIrA: (Pestana) -> Unit, onEscanearQr: () -> Unit, onElegirArchivo: () -> Unit) {
+    val accesos = listOf(
+        Acceso(Icons.Default.Link, ColorEnlaces, "Enlace", "¿Es phishing?") { onIrA(Pestana.REVISAR) },
+        Acceso(Icons.Default.Forum, ColorMensajes, "Mensaje", "SMS o WhatsApp") { onIrA(Pestana.REVISAR) },
+        Acceso(Icons.Default.QrCodeScanner, ColorQr, "Código QR", "Antes de pagar", onEscanearQr),
+        Acceso(Icons.Default.BugReport, ColorArchivos, "Antivirus", "Archivos y APK", onElegirArchivo),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        accesos.chunked(2).forEach { fila ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                fila.forEach { a -> MosaicoAcceso(a, Modifier.weight(1f)) }
+            }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextoSecundario)
+    }
+}
+
+private class Acceso(val icono: ImageVector, val color: Color, val titulo: String, val detalle: String, val onClick: () -> Unit)
+
+@Composable
+private fun MosaicoAcceso(a: Acceso, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(a.color.copy(alpha = 0.14f), SuperficieOscura)))
+            .border(1.dp, a.color.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+            .clickable(onClick = a.onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        IconoColor(a.icono, a.color, 44.dp)
+        Column {
+            Text(a.titulo, color = TextoPrincipal, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(a.detalle, color = TextoSecundario, fontSize = 12.5.sp)
+        }
     }
 }
 
 @Composable
 private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
     Tarjeta {
-        Titulo("¿Su empresa usa MailSentry?",
-            "Vincule el celular para ver las amenazas de los correos de la empresa, revisar archivos con antivirus y usar el asistente.")
-        Text("En el panel de MailSentry abra Celulares → Generar código y escanéelo.",
-            color = TextoSecundario, fontSize = 13.sp, lineHeight = 19.sp)
-        OutlinedButton(onClick = onEscanear, enabled = !cargando, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconoColor(Icons.Default.Business, NaranjaAcento, 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Titulo("¿Su empresa usa MailSentry?", "Vea las amenazas de los correos, el directorio telefónico del equipo y use el antivirus y la IA del servidor.")
+            }
+        }
+        OutlinedButton(onClick = onEscanear, enabled = !cargando, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp)) {
             if (cargando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else {
                 Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = NaranjaAcento)
                 Spacer(Modifier.width(8.dp))
-                Text("Vincular con mi empresa", color = NaranjaAcento)
+                Text("Vincular con el código del panel", color = NaranjaAcento)
             }
         }
     }
@@ -153,6 +265,8 @@ private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
 private fun TarjetaEmpresa(info: InfoServidor?, cargando: Boolean, error: String?, onRefrescar: () -> Unit) {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            IconoColor(Icons.Default.Business, NaranjaAcento, 44.dp)
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(info?.empresa ?: "Conectando…", color = TextoPrincipal, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
@@ -194,6 +308,7 @@ private fun FilaAmenaza(a: Amenaza, onClick: () -> Unit) {
 fun DialogoCorreo(detalle: DetalleCorreo, onCerrar: () -> Unit, onPreguntar: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCerrar,
+        containerColor = SuperficieOscura,
         title = { Text(detalle.amenaza.asunto, fontSize = 16.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

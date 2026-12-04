@@ -14,12 +14,37 @@ lo que llega por WhatsApp, SMS y llamadas: ahí es donde más se estafa a las MY
 
 | Pestaña | Sin vincular (funciona sin internet) | Vinculada al servidor de la empresa |
 |---|---|---|
-| **Inicio** | Explica cómo vincular | Amenazas de los últimos 30 días en los correos de la empresa, motores activos, detalle de cada correo |
-| **Revisar** | Enlaces, mensajes y QR: marcas imitadas (40 marcas peruanas y globales), punycode, IP, acortadores, hosting gratuito. Archivos: tipo real por sus bytes, APK, doble extensión, macros | Además: análisis completo del servidor (listas de phishing, URLhaus, VirusTotal) y antivirus con Microsoft Defender, MalwareBazaar y VirusTotal |
-| **Llamadas** | Identificador al estilo Truecaller: mientras suena, un aviso muestra bandera, país, ciudad (fijos), tipo de línea, operador y nivel de riesgo. Silencia el Wangiri (+247, +881…) o lo rechaza si se activa. Historial de 30 días y lista de bloqueo | Además: **directorio de la empresa** (los números confiables aparecen con su nombre, p. ej. «🏢 Banco · ejecutivo»), **estafas reportadas por el equipo** (con 2 reportes se rechazan en todos los celulares) y reputación del servidor |
-| **Asistente** | — | Preguntas a la IA local de la empresa; nada va a servicios externos |
+| **Inicio** | Estado de la protección (permisos activos), cifras de llamadas y mensajes revisados, accesos a enlace, mensaje, QR y antivirus | Además: amenazas de los últimos 30 días en los correos de la empresa, motores activos, detalle de cada correo |
+| **Revisar** | **Antiphishing, antismishing y antiquishing:** enlaces, mensajes completos de SMS o WhatsApp y códigos QR (también Wi-Fi abiertas y QR que llaman a un número). Marcas imitadas (40 peruanas y globales), punycode, IP, acortadores, hosting gratuito, frases de estafa («le yapeé por error», «pásame el código», paquete retenido…) y la IA del celular. **Antivirus:** tipo real del archivo por sus bytes, APK, doble extensión, macros. Lista de mensajes peligrosos detectados al llegar | Además: análisis completo del servidor (listas de phishing, URLhaus, VirusTotal) y antivirus con Microsoft Defender, MalwareBazaar y VirusTotal |
+| **Llamadas** | Identificador al estilo Truecaller: mientras suena, **una ficha sobre la pantalla de llamada** muestra bandera, país, ciudad (fijos), tipo de línea, operador y nivel de riesgo, con un botón para bloquear. Se quita al contestar o colgar. Silencia el Wangiri (+247, +881…) o lo rechaza si se activa. Historial de 30 días y lista de bloqueo | Además: **directorio de la empresa** (los números confiables aparecen con su nombre, p. ej. «🏢 Banco · ejecutivo»), **estafas reportadas por el equipo** (con 2 reportes se rechazan en todos los celulares) y reputación del servidor |
+| **IA** | Asistente sin internet: pegue un mensaje y le dice si es estafa; pregunte qué hacer si ya cayó (código compartido, Yape «por error», APK instalada…) | Las preguntas van a la IA privada del servidor de la empresa; nada va a servicios externos |
+
+**Protección automática:** cada SMS que llega se revisa al instante, y también los mensajes de WhatsApp,
+Telegram y Messenger (leyendo sus notificaciones). Si trae una estafa, avisa con una notificación.
+
+**La IA del celular** es un clasificador de texto (Bayes ingenuo) que aprende al abrir la app de ejemplos
+de mensajes de estafa y normales en español del Perú. Da el porcentaje de parecido con una estafa y se
+suma a las reglas. Funciona sin internet.
 
 También aparece en **Compartir** desde WhatsApp, SMS o Gmail: se comparte un mensaje o un archivo y la app lo revisa.
+
+## Permisos
+
+La primera vez, la app muestra una bienvenida con **Activar toda la protección**, que pide uno tras otro:
+
+| Permiso | Para qué |
+|---|---|
+| App de identificador de llamadas y spam | Identificar, silenciar y rechazar llamadas |
+| Mostrar sobre otras apps | La ficha encima de la llamada entrante |
+| Teléfono | Quitar la ficha al contestar o colgar |
+| Contactos | No avisar de números conocidos |
+| Notificaciones | Avisos de llamadas y mensajes peligrosos |
+| Recibir SMS | Revisar cada SMS al llegar |
+| Acceso a notificaciones | Revisar los mensajes de WhatsApp, Telegram y Messenger |
+| Cámara | Leer códigos QR |
+
+Si Android muestra **«Ajuste restringido»** (pasa con APK instaladas fuera de Play Store), abra la
+información de la app, toque ⋮ y elija **Permitir ajustes restringidos**.
 
 ## Cómo se vincula
 
@@ -47,6 +72,9 @@ la llave nunca viaja sin cifrar por internet.
   País, ciudad y operador salen de una base incluida en la app, sin internet. El historial queda solo
   en el teléfono y se borra solo a los 30 días. A diferencia de Truecaller, la app no sube agendas, así
   que no conoce el nombre de desconocidos: solo los del directorio de la empresa.
+- **Mensajes:** se revisan dentro del teléfono y no se envían a nadie. Los normales no se guardan; de los
+  peligrosos queda el remitente y un extracto, solo en el teléfono, y se borran solos a los 30 días.
+  De las notificaciones solo se leen las de apps de mensajería.
 - **Operador:** es el operador original del número; si el dueño se cambió con portabilidad, puede ser otro.
 
 ## Directorio telefónico de la empresa
@@ -92,7 +120,9 @@ app/src/main/java/pe/mailsentry/mobile/
 │   └── locales/              Lista de bloqueo (Room) y consulta de contactos
 ├── dominio/
 │   ├── DatosAmenazas.kt      Generado desde datos.py
-│   └── gestor/               Analizadores de enlaces, archivos y teléfonos
-├── servicio/                 CallScreeningService y avisos de llamada
-└── ui/                       Compose: MainActivity, AppViewModel, pantallas/
+│   └── gestor/               Analizadores de enlaces, mensajes, archivos y teléfonos; IA del celular
+│                             (ClasificadorIa) y asistente sin internet (AsistenteLocal)
+├── servicio/                 Identificador de llamadas (CallScreeningService y ficha flotante),
+│                             revisión de SMS (ReceptorSms) y de WhatsApp (LectorNotificaciones)
+└── ui/                       Compose: MainActivity (permisos), AppViewModel, pantallas/
 ```

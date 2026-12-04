@@ -38,6 +38,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.mailsentry.mobile.datos.locales.LlamadaRegistrada
 import pe.mailsentry.mobile.datos.locales.NumeroBloqueado
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import pe.mailsentry.mobile.ui.IconoColor
+import pe.mailsentry.mobile.ui.tema.ColorLlamadas
+import pe.mailsentry.mobile.ui.tema.SuperficieOscura
 import pe.mailsentry.mobile.ui.Insignia
 import pe.mailsentry.mobile.ui.Tarjeta
 import pe.mailsentry.mobile.ui.Titulo
@@ -67,28 +76,51 @@ fun PantallaLlamadas(
     onQuitar: (String) -> Unit,
     onBorrarHistorial: () -> Unit,
     ahora: Long = System.currentTimeMillis(),
+    ventanaEnLlamadas: Boolean = true,
+    puedeVentana: Boolean = true,
+    onVentana: (Boolean) -> Unit = {},
 ) {
     var nuevo by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Tarjeta {
+        val color = if (tieneRol) ColorLlamadas else AmarilloAviso
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(color.copy(alpha = 0.35f), SuperficieOscura)))
+                .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(24.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconoColor(if (tieneRol) Icons.Default.Shield else Icons.Default.Warning, color, 52.dp)
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Titulo("Identificador de llamadas", if (tieneRol)
-                        "Activo: cada número desconocido muestra su país, tipo de línea y riesgo mientras suena."
-                    else "Inactivo: Android le pedirá permiso para identificar llamadas.")
+                    Text(if (tieneRol) "Identificador activo" else "Identificador apagado", color = TextoPrincipal,
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (tieneRol) "Cada número desconocido muestra país, línea, operador y riesgo mientras suena."
+                        else "Active MailSentry como app de identificador de llamadas y spam.",
+                        color = TextoSecundario, fontSize = 13.5.sp, lineHeight = 19.sp)
                 }
-                Icon(if (tieneRol) Icons.Default.Shield else Icons.Default.Warning, null,
-                    tint = if (tieneRol) VerdeSeguro else AmarilloAviso, modifier = Modifier.size(30.dp))
             }
             if (!tieneRol) {
-                Button(onClick = onActivar, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = NaranjaAcento)) { Text("Activar identificador de llamadas") }
+                Button(onClick = onActivar, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = NaranjaAcento)) {
+                    Text("Activar identificador de llamadas", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Tarjeta {
+            Titulo("Ajustes")
+            Ajuste("Ficha sobre la llamada", if (puedeVentana) "Como Truecaller: aparece encima de la pantalla de llamada."
+                else "Falta el permiso «Mostrar sobre otras apps».", ventanaEnLlamadas && puedeVentana) {
+                if (puedeVentana) onVentana(it) else onPermisos()
             }
             Ajuste("Identificar todas las llamadas desconocidas", "Si lo apaga, solo avisa de las sospechosas.",
                 identificarTodas, onIdentificarTodas)
             Ajuste("Rechazar llamadas Wangiri", "Por defecto solo se silencian (+247, +881 y otros prefijos de cobro).",
                 rechazarWangiri, onRechazarWangiri)
-            OutlinedButton(onClick = onPermisos, modifier = Modifier.fillMaxWidth()) { Text("Permitir contactos y avisos") }
+            OutlinedButton(onClick = onPermisos, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Text("Revisar permisos", color = NaranjaAcento)
+            }
             Text("Sus contactos se consultan solo dentro del teléfono para no avisarle de números conocidos. Nunca se suben. " +
                 "Si la revisión tarda, la llamada entra igual.", color = TextoSecundario, fontSize = 12.sp, lineHeight = 16.sp)
         }

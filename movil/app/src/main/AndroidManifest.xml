@@ -15,6 +15,17 @@
     -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Identificador de llamadas sobre la pantalla de llamada (como Truecaller) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Saber cuándo se contesta o se cuelga, para quitar la ventana del identificador -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!-- Antismishing: revisar cada SMS al llegar. No se leen SMS antiguos ni se envía ninguno. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+    <!-- Lector de códigos QR (antiquishing) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <!-- La cámara solo se usa para leer códigos QR; la app funciona sin ella. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -76,6 +87,27 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <!-- Revisión de cada SMS al llegar -->
+        <receiver
+            android:name=".servicio.ReceptorSms"
+            android:permission="android.permission.BROADCAST_SMS"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Revisión de los mensajes de WhatsApp, Telegram y Messenger (solo esas apps) -->
+        <service
+            android:name=".servicio.LectorNotificaciones"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 

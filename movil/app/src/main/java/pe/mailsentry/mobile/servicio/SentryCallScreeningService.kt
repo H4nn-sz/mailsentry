@@ -83,7 +83,15 @@ class SentryCallScreeningService : CallScreeningService() {
 
             // Identificador de llamadas: en cada número desconocido (o solo en los de riesgo, según el ajuste).
             val anunciar = app.identificarTodas || evaluacion.nivelRiesgo != NivelRiesgo.SEGURO
-            if (anunciar) NotificadorLlamada.mostrarAlertaLlamada(this@SentryCallScreeningService, evaluacion, accion)
+            if (anunciar) {
+                // Ventana sobre la llamada (como Truecaller) mientras suena; la notificación queda para los de riesgo
+                // o si no hay permiso para la ventana. Una llamada rechazada no suena: basta la notificación.
+                val conVentana = accion != "rechazada" && app.ventanaEnLlamadas && VentanaLlamada.puedeMostrarse(app)
+                if (conVentana) VentanaLlamada.mostrar(app, evaluacion, accion)
+                if (!conVentana || evaluacion.nivelRiesgo != NivelRiesgo.SEGURO) {
+                    NotificadorLlamada.mostrarAlertaLlamada(this@SentryCallScreeningService, evaluacion, accion)
+                }
+            }
             // Android destruye el servicio apenas se responde la llamada: el historial se guarda en el alcance de la app.
             app.alcanceApp.launch {
                 try {
