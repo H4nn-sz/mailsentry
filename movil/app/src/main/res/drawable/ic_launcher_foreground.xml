@@ -1,20 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Escudo naranja con un sobre: MailSentry. Lienzo 108x108, zona segura central de 66. -->
+<!-- Ícono de la app: el ojo vigilante de MailSentry (como en sitio/recursos/icono.svg).
+     Lienzo 108x108; el ojo cabe en la zona segura central de 66. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#E5672B"
-        android:pathData="M54,26 L78,35 L78,53 C78,68 67.5,79 54,83 C40.5,79 30,68 30,53 L30,35 Z" />
-    <path
-        android:fillColor="#111317"
-        android:pathData="M41,46 L67,46 L67,64 L41,64 Z" />
-    <path
-        android:strokeColor="#E5672B"
-        android:strokeWidth="2.4"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000"
-        android:pathData="M42,47.5 L54,56.5 L66,47.5" />
+    <group android:scaleX="0.32" android:scaleY="0.32" android:translateX="22" android:translateY="34.8">
+        <path android:pathData="M6,60 C50,14 150,14 194,60 C150,106 50,106 6,60 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="100" android:centerY="60" android:gradientRadius="110">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.7" android:color="#FFF2F2F2" />
+                    <item android:offset="1" android:color="#FFCFCFCF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <group>
+            <clip-path android:pathData="M6,60 C50,14 150,14 194,60 C150,106 50,106 6,60 Z" />
+            <path android:fillColor="#FF0A0A0A" android:pathData="M63,60 A37,37 0 1,1 137,60 A37,37 0 1,1 63,60 Z" />
+            <path
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="4.5"
+                android:pathData="M100,42 L100,30 M112.73,47.27 L121.21,38.79 M118,60 L130,60 M112.73,72.73 L121.21,81.21 M100,78 L100,90 M87.27,72.73 L78.79,81.21 M82,60 L70,60 M87.27,47.27 L78.79,38.79" />
+            <path android:fillColor="#FFFFFFFF" android:pathData="M88,60 A12,12 0 1,1 112,60 A12,12 0 1,1 88,60 Z" />
+        </group>
+    </group>
 </vector>

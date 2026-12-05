@@ -382,11 +382,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Logotipo de MailSentry (el escudo con el sobre del icono de la app) y el nombre. */
+/** Logotipo de MailSentry (el ojo vigilante, igual que en la web y el programa de escritorio) y el nombre. */
 @Composable
 fun Marca() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.logo_mailsentry), "MailSentry", Modifier.size(width = 38.dp, height = 45.dp))
+        Image(painterResource(R.drawable.logo_mailsentry), "MailSentry", Modifier.size(width = 62.dp, height = 24.dp))
         Spacer(Modifier.width(12.dp))
         Column {
             Row(verticalAlignment = Alignment.Bottom) {

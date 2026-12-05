@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versión de un solo color del ojo para los íconos temáticos de Android 13+ (el iris queda hueco). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.32" android:scaleY="0.32" android:translateX="22" android:translateY="34.8">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M6,60 C50,14 150,14 194,60 C150,106 50,106 6,60 Z M63,60 A37,37 0 1,1 137,60 A37,37 0 1,1 63,60 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M88,60 A12,12 0 1,1 112,60 A12,12 0 1,1 88,60 Z" />
+    </group>
+</vector>
