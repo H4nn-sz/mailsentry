@@ -2,7 +2,7 @@
 ; Construir:  ISCC herramientas\instalador.iss   (antes: python herramientas\construir_exe.py)
 ; No pide permisos de administrador: se instala solo para el usuario actual.
 
-#define Version "1.0.0"
+#define Version "1.1.0"
 
 [Setup]
 AppId={{6E1B3C52-4A0D-4C9B-9A57-5D7E4C2B1F10}

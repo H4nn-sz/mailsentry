@@ -46,8 +46,9 @@ def _descargar_geoip() -> None:
 
 
 def _acceso_directo() -> None:
-    """Primer arranque: deja un acceso directo en el escritorio para volver a abrir MailSentry con un clic."""
-    if not getattr(sys, "frozen", False):
+    """Primer arranque sin instalador (carpeta copiada a mano): deja un acceso directo en el escritorio.
+    Si se instaló con el instalador, manda la casilla que el usuario marcó o desmarcó allí."""
+    if not getattr(sys, "frozen", False) or (Path(sys.executable).parent / "unins000.exe").exists():
         return
     try:
         import subprocess

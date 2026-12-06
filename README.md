@@ -82,6 +82,7 @@ acceso directo en el escritorio. Los datos de la empresa quedan en `%LOCALAPPDAT
 ```bash
 .venv\Scripts\python.exe -m pip install pyinstaller pystray
 .venv\Scripts\python.exe herramientas/construir_exe.py     # resultado: dist/MailSentry/MailSentry.exe
+ISCC herramientas\instalador.iss                           # con Inno Setup 6: dist/Instalar-MailSentry-<versión>.exe
 ```
 
 Windows puede mostrar «SmartScreen» la primera vez porque el programa no está firmado digitalmente:

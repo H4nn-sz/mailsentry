@@ -29,11 +29,12 @@ from mailsentry.config import DIR_DATOS, Config, _url_sqlite
 
 def configurar_logs(nivel=logging.INFO) -> None:
     DIR_DATOS.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(
-        level=nivel,
-        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
-        handlers=[logging.StreamHandler(), logging.FileHandler(DIR_DATOS / "mailsentry.log", encoding="utf-8")],
-    )
+    registro = DIR_DATOS / "mailsentry.log"
+    manejadores: list[logging.Handler] = [logging.FileHandler(registro, encoding="utf-8")]
+    # En el .exe (sin consola) la salida de errores ya va a ese archivo: escribir en ambos duplica cada línea
+    if getattr(sys.stderr, "name", None) != str(registro):
+        manejadores.append(logging.StreamHandler())
+    logging.basicConfig(level=nivel, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", handlers=manejadores)
     logging.getLogger("waitress").setLevel(logging.WARNING)
 
 
