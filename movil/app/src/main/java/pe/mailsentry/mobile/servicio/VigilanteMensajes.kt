@@ -61,7 +61,7 @@ object VigilanteMensajes {
         val titulo = (if (peligro) "Estafa en un mensaje de " else "Mensaje sospechoso de ") + aplicacion
         val n = NotificationCompat.Builder(context, MailSentryApp.CANAL_ID_MENSAJES)
             .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setColor(if (peligro) 0xFFEF4444.toInt() else 0xFFF59E0B.toInt())
+            .setColor(if (peligro) 0xFFAD4545.toInt() else 0xFF9C7C3C.toInt())
             .setContentTitle(titulo)
             .setSubText(remitente)
             .setContentText(motivo)

@@ -88,20 +88,20 @@ object VentanaLlamada {
     private fun crear(ctx: Context, e: EvaluacionLlamada, accion: String) {
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val color = when (e.nivelRiesgo) {
-            NivelRiesgo.PELIGROSO -> 0xFFEF4444.toInt()
-            NivelRiesgo.SOSPECHOSO -> 0xFFF59E0B.toInt()
-            NivelRiesgo.INFORMATIVO -> 0xFF60A5FA.toInt()
-            NivelRiesgo.SEGURO -> 0xFF34D399.toInt()
+            NivelRiesgo.PELIGROSO -> 0xFFAD4545.toInt()
+            NivelRiesgo.SOSPECHOSO -> 0xFF9C7C3C.toInt()
+            NivelRiesgo.INFORMATIVO -> 0xFF6E7B80.toInt()
+            NivelRiesgo.SEGURO -> 0xFF3F8A60.toInt()
         }
-        val blanco = 0xFFF5F7FA.toInt()
-        val gris = 0xFFA3ADBD.toInt()
+        val blanco = 0xFFE4E4E4.toInt()
+        val gris = 0xFF858585.toInt()
         val info = e.infoTelefono
 
         val tarjeta = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ctx.dp(18), ctx.dp(14), ctx.dp(14), ctx.dp(16))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(ColorUtils.blendARGB(0xFF101419.toInt(), color, 0.30f), 0xFA101419.toInt())).apply {
+                intArrayOf(ColorUtils.blendARGB(0xFF000000.toInt(), color, 0.30f), 0xFA000000.toInt())).apply {
                 cornerRadius = ctx.dp(22).toFloat()
                 setStroke(ctx.dp(2), color)
             }
@@ -110,7 +110,7 @@ object VentanaLlamada {
 
         // Cabecera: marca + cerrar
         val cabecera = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        cabecera.addView(texto(ctx, "🛡  MailSentry · Identificador", 12f, 0xFFFF8A4C.toInt(), true, 1),
+        cabecera.addView(texto(ctx, "🛡  MailSentry · Identificador", 12f, 0xFF3F8A60.toInt(), true, 1),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         cabecera.addView(texto(ctx, "✕", 18f, gris, true, 1).apply {
             setPadding(ctx.dp(12), ctx.dp(2), ctx.dp(6), ctx.dp(2))
@@ -163,12 +163,12 @@ object VentanaLlamada {
 
         // Bloquear desde la misma ventana
         if (!esEmpresa && e.fuente != FuenteEvaluacion.LISTA_NEGRA_LOCAL) {
-            tarjeta.addView(texto(ctx, "🚫  Bloquear este número", 14f, if (e.nivelRiesgo == NivelRiesgo.PELIGROSO) blanco else 0xFFFF8A4C.toInt(), true, 1).apply {
+            tarjeta.addView(texto(ctx, "🚫  Bloquear este número", 14f, if (e.nivelRiesgo == NivelRiesgo.PELIGROSO) blanco else 0xFF3F8A60.toInt(), true, 1).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, ctx.dp(10), 0, ctx.dp(10))
                 background = GradientDrawable().apply {
                     cornerRadius = ctx.dp(14).toFloat()
-                    if (e.nivelRiesgo == NivelRiesgo.PELIGROSO) setColor(0xFFDC2626.toInt()) else setStroke(ctx.dp(1), 0xFFFF8A4C.toInt())
+                    if (e.nivelRiesgo == NivelRiesgo.PELIGROSO) setColor(0xFF5C1A1A.toInt()) else setStroke(ctx.dp(1), 0xFF3F8A60.toInt())
                 }
                 setOnClickListener {
                     val app = ctx as? MailSentryApp ?: (ctx.applicationContext as MailSentryApp)

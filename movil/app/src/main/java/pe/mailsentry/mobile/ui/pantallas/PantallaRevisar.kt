@@ -50,11 +50,12 @@ import pe.mailsentry.mobile.ui.Tarjeta
 import pe.mailsentry.mobile.ui.TarjetaResultado
 import pe.mailsentry.mobile.ui.Titulo
 import pe.mailsentry.mobile.ui.colorVeredicto
+import pe.mailsentry.mobile.ui.tema.AcentoFondo
 import pe.mailsentry.mobile.ui.tema.AmarilloAviso
 import pe.mailsentry.mobile.ui.tema.BordeOscuro
 import pe.mailsentry.mobile.ui.tema.ColorArchivos
 import pe.mailsentry.mobile.ui.tema.ColorQr
-import pe.mailsentry.mobile.ui.tema.NaranjaAcento
+import pe.mailsentry.mobile.ui.tema.Acento
 import pe.mailsentry.mobile.ui.tema.SuperficieVariante
 import pe.mailsentry.mobile.ui.tema.TextoPrincipal
 import pe.mailsentry.mobile.ui.tema.TextoSecundario
@@ -85,11 +86,11 @@ fun PantallaRevisar(
                 value = entrada, onValueChange = onEntrada, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6,
                 placeholder = { Text("Ej.: «BCP: su cuenta fue bloqueada, ingrese a bcp-seguro.xyz» o +234 803 123 4567", color = TextoSecundario) },
                 shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = NaranjaAcento, unfocusedBorderColor = BordeOscuro,
-                    cursorColor = NaranjaAcento, focusedContainerColor = SuperficieVariante, unfocusedContainerColor = SuperficieVariante),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Acento, unfocusedBorderColor = BordeOscuro,
+                    cursorColor = Acento, focusedContainerColor = SuperficieVariante, unfocusedContainerColor = SuperficieVariante),
             )
             Button(onClick = onRevisar, enabled = !revisando && entrada.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = NaranjaAcento)) {
+                shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = AcentoFondo, contentColor = TextoPrincipal)) {
                 if (revisando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = TextoPrincipal)
                 else {
                     Icon(Icons.Default.Search, null)
@@ -142,7 +143,7 @@ fun PantallaRevisar(
                 if (!t.titular.startsWith("🏢")) {
                     OutlinedButton(onClick = { onReportarNumero(t.infoTelefono?.numeroE164?.ifBlank { null } ?: t.numero) },
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                        Text(if (vinculado) "Reportar como estafa a mi empresa" else "Bloquear como estafa", color = NaranjaAcento)
+                        Text(if (vinculado) "Reportar como estafa a mi empresa" else "Bloquear como estafa", color = Acento)
                     }
                 }
             }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El ojo de MailSentry en un solo color, como ícono de la IA (se tiñe desde la app; el iris queda hueco). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <group android:translateX="-4" android:translateY="36">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M6,60 C50,2 150,2 194,60 C150,118 50,118 6,60 Z M65,60 A35,35 0 1,1 135,60 A35,35 0 1,1 65,60 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M84,60 A16,16 0 1,1 116,60 A16,16 0 1,1 84,60 Z" />
+    </group>
+</vector>

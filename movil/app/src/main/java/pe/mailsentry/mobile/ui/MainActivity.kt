@@ -1,5 +1,7 @@
 package pe.mailsentry.mobile.ui
 
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -90,8 +92,7 @@ import pe.mailsentry.mobile.ui.pantallas.Resumen
 import pe.mailsentry.mobile.ui.tema.ColorIa
 import pe.mailsentry.mobile.ui.tema.FondoOscuro
 import pe.mailsentry.mobile.ui.tema.MailSentryTheme
-import pe.mailsentry.mobile.ui.tema.NaranjaAcento
-import pe.mailsentry.mobile.ui.tema.NaranjaOscuro
+import pe.mailsentry.mobile.ui.tema.Acento
 import pe.mailsentry.mobile.ui.tema.SuperficieOscura
 import pe.mailsentry.mobile.ui.tema.TextoPrincipal
 import pe.mailsentry.mobile.ui.tema.TextoSecundario
@@ -319,7 +320,7 @@ class MainActivity : ComponentActivity() {
                     actions = {
                         IconButton(onClick = { vm.mostrarPermisos = true }) {
                             Icon(if (completo) Icons.Default.GppGood else Icons.Default.GppMaybe, "Permisos de protección",
-                                tint = if (completo) VerdeSeguro else NaranjaAcento)
+                                tint = if (completo) VerdeSeguro else Acento)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = FondoOscuro),
@@ -391,7 +392,7 @@ fun Marca() {
         Column {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("Mail", fontWeight = FontWeight.ExtraBold, color = TextoPrincipal, fontSize = 24.sp, lineHeight = 26.sp)
-                Text("Sentry", fontWeight = FontWeight.ExtraBold, color = NaranjaAcento, fontSize = 24.sp, lineHeight = 26.sp)
+                Text("Sentry", fontWeight = FontWeight.ExtraBold, color = TextoPrincipal, fontSize = 24.sp, lineHeight = 26.sp)
             }
             Text("Llamadas · Mensajes · Antivirus", color = TextoSecundario, fontSize = 12.5.sp, lineHeight = 15.sp,
                 fontWeight = FontWeight.Medium)
@@ -406,11 +407,11 @@ fun BarraInferior(actual: Pestana, onCambiar: (Pestana) -> Unit) {
             Triple(Pestana.INICIO, "Inicio", Icons.Default.Home),
             Triple(Pestana.REVISAR, "Revisar", Icons.Default.TravelExplore),
             Triple(Pestana.LLAMADAS, "Llamadas", Icons.Default.Call),
-            Triple(Pestana.ASISTENTE, "IA", Icons.Default.AutoAwesome),
+            Triple(Pestana.ASISTENTE, "IA", ImageVector.vectorResource(R.drawable.ic_ojo)),
         ).forEach { (pestana, texto, icono) ->
-            val color = if (pestana == Pestana.ASISTENTE) ColorIa else NaranjaAcento
+            val color = if (pestana == Pestana.ASISTENTE) ColorIa else Acento
             NavigationBarItem(selected = actual == pestana, onClick = { onCambiar(pestana) },
-                icon = { Icon(icono, null, Modifier.size(27.dp)) },
+                icon = { Icon(icono, null, Modifier.size(if (pestana == Pestana.ASISTENTE) 31.dp else 27.dp)) },
                 label = { Text(texto, fontSize = 13.5.sp, fontWeight = if (actual == pestana) FontWeight.ExtraBold else FontWeight.SemiBold) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = color, selectedTextColor = color,
                     indicatorColor = color.copy(alpha = 0.16f), unselectedIconColor = TextoSecundario, unselectedTextColor = TextoSecundario))

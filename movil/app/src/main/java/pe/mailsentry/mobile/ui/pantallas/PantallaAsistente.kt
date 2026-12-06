@@ -1,5 +1,8 @@
 package pe.mailsentry.mobile.ui.pantallas
 
+import pe.mailsentry.mobile.R
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.mailsentry.mobile.ui.IconoColor
 import pe.mailsentry.mobile.ui.MensajeChat
+import pe.mailsentry.mobile.ui.tema.AcentoFondo
+import pe.mailsentry.mobile.ui.tema.FondoOscuro
 import pe.mailsentry.mobile.ui.tema.BordeOscuro
 import pe.mailsentry.mobile.ui.tema.ColorIa
-import pe.mailsentry.mobile.ui.tema.NaranjaAcento
+import pe.mailsentry.mobile.ui.tema.Acento
 import pe.mailsentry.mobile.ui.tema.SuperficieOscura
 import pe.mailsentry.mobile.ui.tema.SuperficieVariante
 import pe.mailsentry.mobile.ui.tema.TextoPrincipal
@@ -68,7 +73,7 @@ fun PantallaAsistente(chat: List<MensajeChat>, preguntando: Boolean, vinculado: 
                     .border(1.dp, ColorIa.copy(alpha = 0.3f), RoundedCornerShape(24.dp)).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                IconoColor(Icons.Default.AutoAwesome, ColorIa, 52.dp)
+                IconoColor(ImageVector.vectorResource(R.drawable.ic_ojo), ColorIa, 52.dp)
                 Text("Asistente antiestafas", color = TextoPrincipal, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(if (vinculado) "Pegue un mensaje para revisarlo con la IA del celular, o pregunte: le responde la IA privada del servidor de su empresa (nada va a ChatGPT)."
                     else "Pegue un SMS, WhatsApp o enlace y la IA del celular le dice si es una estafa. También le explica qué hacer si ya cayó. Funciona sin internet.",
@@ -87,14 +92,14 @@ fun PantallaAsistente(chat: List<MensajeChat>, preguntando: Boolean, vinculado: 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.deUsuario) Arrangement.End else Arrangement.Start,
                 verticalAlignment = Alignment.Top) {
                 if (!m.deUsuario) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = ColorIa,
-                        modifier = Modifier.size(30.dp).clip(CircleShape).background(ColorIa.copy(alpha = 0.15f)).padding(6.dp))
+                    Icon(ImageVector.vectorResource(R.drawable.ic_ojo), null, tint = ColorIa,
+                        modifier = Modifier.size(30.dp).clip(CircleShape).background(ColorIa.copy(alpha = 0.15f)).padding(4.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Column(
                     Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(
                         topStart = 18.dp, topEnd = 18.dp, bottomStart = if (m.deUsuario) 18.dp else 4.dp, bottomEnd = if (m.deUsuario) 4.dp else 18.dp))
-                        .background(if (m.deUsuario) NaranjaAcento else SuperficieOscura).padding(horizontal = 14.dp, vertical = 10.dp),
+                        .background(if (m.deUsuario) AcentoFondo else SuperficieOscura).padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(m.texto, color = TextoPrincipal, fontSize = 14.5.sp, lineHeight = 21.sp)
@@ -115,7 +120,7 @@ fun PantallaAsistente(chat: List<MensajeChat>, preguntando: Boolean, vinculado: 
                     focusedContainerColor = SuperficieVariante, unfocusedContainerColor = SuperficieVariante))
             Spacer(Modifier.width(8.dp))
             IconButton(onClick = { onPreguntar(texto); texto = "" }, enabled = texto.isNotBlank() && !preguntando,
-                colors = IconButtonDefaults.iconButtonColors(containerColor = ColorIa, contentColor = TextoPrincipal,
+                colors = IconButtonDefaults.iconButtonColors(containerColor = AcentoFondo, contentColor = TextoPrincipal,
                     disabledContainerColor = SuperficieVariante), modifier = Modifier.size(52.dp)) {
                 Icon(Icons.AutoMirrored.Filled.Send, "Enviar")
             }

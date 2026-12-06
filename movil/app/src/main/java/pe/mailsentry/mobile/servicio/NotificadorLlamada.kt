@@ -30,10 +30,10 @@ object NotificadorLlamada {
         )
 
         val color = when (evaluacion.nivelRiesgo) {
-            NivelRiesgo.PELIGROSO -> 0xFFEF4444.toInt()
-            NivelRiesgo.SOSPECHOSO -> 0xFFF59E0B.toInt()
-            NivelRiesgo.INFORMATIVO -> 0xFF3B82F6.toInt()
-            NivelRiesgo.SEGURO -> 0xFF10B981.toInt()
+            NivelRiesgo.PELIGROSO -> 0xFFAD4545.toInt()
+            NivelRiesgo.SOSPECHOSO -> 0xFF9C7C3C.toInt()
+            NivelRiesgo.INFORMATIVO -> 0xFF6E7B80.toInt()
+            NivelRiesgo.SEGURO -> 0xFF3F8A60.toInt()
         }
         val numero = evaluacion.infoTelefono?.formatoInternacional?.ifBlank { null } ?: evaluacion.numero
         val estado = when (accion) {

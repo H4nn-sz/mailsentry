@@ -9,9 +9,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private val EsquemaColoresOscuro = darkColorScheme(
-    primary = NaranjaAcento,
-    onPrimary = Colores.blanco,
-    secondary = NaranjaClaro,
+    primary = Acento,
+    onPrimary = TextoPrincipal,
+    secondary = Acento,
     background = FondoOscuro,
     surface = SuperficieOscura,
     surfaceVariant = SuperficieVariante,
@@ -25,9 +25,6 @@ private val EsquemaColoresOscuro = darkColorScheme(
     error = RojoPeligro,
 )
 
-private object Colores {
-    val blanco = androidx.compose.ui.graphics.Color.White
-}
 
 private val Tipografia = Typography(
     headlineSmall = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp),

@@ -1,5 +1,7 @@
 package pe.mailsentry.mobile.ui.pantallas
 
+import pe.mailsentry.mobile.R
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +62,8 @@ import pe.mailsentry.mobile.ui.Pestana
 import pe.mailsentry.mobile.ui.Seccion
 import pe.mailsentry.mobile.ui.Tarjeta
 import pe.mailsentry.mobile.ui.Titulo
+import pe.mailsentry.mobile.ui.tema.AcentoFondo
+import pe.mailsentry.mobile.ui.tema.FondoOscuro
 import pe.mailsentry.mobile.ui.tema.BordeOscuro
 import pe.mailsentry.mobile.ui.tema.ColorArchivos
 import pe.mailsentry.mobile.ui.tema.ColorEnlaces
@@ -67,8 +71,7 @@ import pe.mailsentry.mobile.ui.tema.ColorIa
 import pe.mailsentry.mobile.ui.tema.ColorLlamadas
 import pe.mailsentry.mobile.ui.tema.ColorMensajes
 import pe.mailsentry.mobile.ui.tema.ColorQr
-import pe.mailsentry.mobile.ui.tema.NaranjaAcento
-import pe.mailsentry.mobile.ui.tema.NaranjaOscuro
+import pe.mailsentry.mobile.ui.tema.Acento
 import pe.mailsentry.mobile.ui.tema.RojoPeligro
 import pe.mailsentry.mobile.ui.tema.SuperficieOscura
 import pe.mailsentry.mobile.ui.tema.TextoPrincipal
@@ -118,7 +121,7 @@ fun PantallaInicio(
             FilaAccion(Icons.Default.Forum, ColorMensajes, "SMS y WhatsApp",
                 "Avisa al instante si llega un enlace falso o una estafa.", if (mensajes) ({ onIrA(Pestana.REVISAR) }) else onPermisos) { Estado(mensajes) }
             HorizontalDivider(color = BordeOscuro.copy(alpha = 0.6f))
-            FilaAccion(Icons.Default.AutoAwesome, ColorIa, "IA antiestafas",
+            FilaAccion(ImageVector.vectorResource(R.drawable.ic_ojo), ColorIa, "IA antiestafas",
                 "Reconoce mensajes de fraude sin internet. Pregúntele qué hacer.", { onIrA(Pestana.ASISTENTE) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextoSecundario)
             }
@@ -147,10 +150,10 @@ fun PantallaInicio(
 
 @Composable
 private fun Estado(activo: Boolean) {
-    Text(if (activo) "Activo" else "Activar", color = if (activo) VerdeSeguro else NaranjaAcento, fontSize = 13.5.sp,
+    Text(if (activo) "Activo" else "Activar", color = if (activo) VerdeSeguro else Acento, fontSize = 13.5.sp,
         fontWeight = FontWeight.ExtraBold,
         modifier = Modifier.clip(RoundedCornerShape(99.dp))
-            .background((if (activo) VerdeSeguro else NaranjaAcento).copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp))
+            .background((if (activo) VerdeSeguro else Acento).copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp))
 }
 
 @Composable
@@ -158,7 +161,7 @@ private fun EstadoProteccion(concedidos: Set<Permiso>, onPermisos: () -> Unit) {
     val esenciales = Permiso.entries.filter { it.esencial }
     val faltan = esenciales.count { it !in concedidos }
     val completo = faltan == 0
-    val fondo = if (completo) listOf(Color(0xFF0F5132), Color(0xFF0B2A20)) else listOf(NaranjaAcento, NaranjaOscuro)
+    val fondo = if (completo) listOf(Color(0xFF0A2417), Color(0xFF030A06)) else listOf(Color(0xFF2B0C0C), Color(0xFF0B0303))
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(fondo)).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -177,7 +180,7 @@ private fun EstadoProteccion(concedidos: Set<Permiso>, onPermisos: () -> Unit) {
             }
         }
         if (!completo) Button(onClick = onPermisos, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TextoPrincipal, contentColor = NaranjaOscuro)) {
+            colors = ButtonDefaults.buttonColors(containerColor = AcentoFondo, contentColor = TextoPrincipal)) {
             Text("Completar la protección", fontWeight = FontWeight.Bold)
         }
     }
@@ -208,9 +211,9 @@ private fun Cifra(modifier: Modifier, valor: String, etiqueta: String, color: Co
 private fun AccesosRapidos(onIrA: (Pestana) -> Unit, onEscanearQr: () -> Unit, onElegirArchivo: () -> Unit) {
     val accesos = listOf(
         Acceso(Icons.Default.Link, ColorEnlaces, "Enlace", "¿Es phishing?") { onIrA(Pestana.REVISAR) },
-        Acceso(Icons.Default.Forum, ColorMensajes, "Mensaje", "SMS o WhatsApp") { onIrA(Pestana.REVISAR) },
+        Acceso(Icons.Default.Forum, ColorQr, "Mensaje", "SMS o WhatsApp") { onIrA(Pestana.REVISAR) },
         Acceso(Icons.Default.QrCodeScanner, ColorQr, "Código QR", "Antes de pagar", onEscanearQr),
-        Acceso(Icons.Default.BugReport, ColorArchivos, "Antivirus", "Archivos y APK", onElegirArchivo),
+        Acceso(Icons.Default.BugReport, ColorEnlaces, "Antivirus", "Archivos y APK", onElegirArchivo),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         accesos.chunked(2).forEach { fila ->
@@ -227,8 +230,8 @@ private class Acceso(val icono: ImageVector, val color: Color, val titulo: Strin
 private fun MosaicoAcceso(a: Acceso, modifier: Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(a.color.copy(alpha = 0.24f), a.color.copy(alpha = 0.06f))))
-            .border(1.5.dp, a.color.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(a.color.copy(alpha = 0.22f), a.color.copy(alpha = 0.04f))))
+            .border(1.5.dp, a.color.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
             .clickable(onClick = a.onClick).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -244,7 +247,7 @@ private fun MosaicoAcceso(a: Acceso, modifier: Modifier) {
 private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconoColor(Icons.Default.Business, NaranjaAcento, 44.dp)
+            IconoColor(Icons.Default.Business, Acento, 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Titulo("¿Su empresa usa MailSentry?", "Vea las amenazas de los correos, el directorio telefónico del equipo y use el antivirus y la IA del servidor.")
@@ -253,9 +256,9 @@ private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
         OutlinedButton(onClick = onEscanear, enabled = !cargando, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp)) {
             if (cargando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = NaranjaAcento)
+                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = Acento)
                 Spacer(Modifier.width(8.dp))
-                Text("Vincular con el código del panel", color = NaranjaAcento)
+                Text("Vincular con el código del panel", color = Acento)
             }
         }
     }
@@ -266,7 +269,7 @@ private fun TarjetaVincular(onEscanear: () -> Unit, cargando: Boolean) {
 private fun TarjetaEmpresa(info: InfoServidor?, cargando: Boolean, error: String?, onRefrescar: () -> Unit) {
     Tarjeta {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconoColor(Icons.Default.Business, NaranjaAcento, 44.dp)
+            IconoColor(Icons.Default.Business, Acento, 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(info?.empresa ?: "Conectando…", color = TextoPrincipal, fontSize = 18.sp, fontWeight = FontWeight.Bold)

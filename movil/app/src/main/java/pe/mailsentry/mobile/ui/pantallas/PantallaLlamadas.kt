@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import pe.mailsentry.mobile.ui.IconoColor
+import pe.mailsentry.mobile.ui.tema.AcentoFondo
 import pe.mailsentry.mobile.ui.tema.ColorLlamadas
 import pe.mailsentry.mobile.ui.tema.SuperficieOscura
 import pe.mailsentry.mobile.ui.Insignia
@@ -52,7 +53,7 @@ import pe.mailsentry.mobile.ui.Tarjeta
 import pe.mailsentry.mobile.ui.Titulo
 import pe.mailsentry.mobile.ui.tema.AmarilloAviso
 import pe.mailsentry.mobile.ui.tema.BordeOscuro
-import pe.mailsentry.mobile.ui.tema.NaranjaAcento
+import pe.mailsentry.mobile.ui.tema.Acento
 import pe.mailsentry.mobile.ui.tema.TextoPrincipal
 import pe.mailsentry.mobile.ui.tema.TextoSecundario
 import pe.mailsentry.mobile.ui.tema.VerdeSeguro
@@ -102,7 +103,7 @@ fun PantallaLlamadas(
             }
             if (!tieneRol) {
                 Button(onClick = onActivar, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NaranjaAcento)) {
+                    colors = ButtonDefaults.buttonColors(containerColor = AcentoFondo, contentColor = TextoPrincipal)) {
                     Text("Activar identificador de llamadas", fontWeight = FontWeight.Bold)
                 }
             }
@@ -119,7 +120,7 @@ fun PantallaLlamadas(
             Ajuste("Rechazar llamadas Wangiri", "Por defecto solo se silencian (+247, +881 y otros prefijos de cobro).",
                 rechazarWangiri, onRechazarWangiri)
             OutlinedButton(onClick = onPermisos, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Text("Revisar permisos", color = NaranjaAcento)
+                Text("Revisar permisos", color = Acento)
             }
             Text("Sus contactos se consultan solo dentro del teléfono para no avisarle de números conocidos. Nunca se suben. " +
                 "Si la revisión tarda, la llamada entra igual.", color = TextoSecundario, fontSize = 12.sp, lineHeight = 16.sp)
@@ -153,7 +154,7 @@ fun PantallaLlamadas(
                 OutlinedTextField(nuevo, { nuevo = it }, Modifier.weight(1f), singleLine = true,
                     placeholder = { Text("+51 9…") })
                 TextButton(onClick = { if (nuevo.isNotBlank()) { onBloquear(nuevo); nuevo = "" } }) {
-                    Text("Añadir", color = NaranjaAcento, fontSize = 14.sp)
+                    Text("Añadir", color = Acento, fontSize = 14.sp)
                 }
             }
             if (bloqueados.isEmpty()) Text("Ninguno todavía.", color = TextoSecundario, fontSize = 13.sp)
@@ -177,7 +178,7 @@ private fun Ajuste(titulo: String, detalle: String, valor: Boolean, onCambio: (B
             Text(titulo, color = TextoPrincipal, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(detalle, color = TextoSecundario, fontSize = 12.sp, lineHeight = 16.sp)
         }
-        Switch(valor, onCambio, colors = SwitchDefaults.colors(checkedTrackColor = NaranjaAcento))
+        Switch(valor, onCambio, colors = SwitchDefaults.colors(checkedTrackColor = Acento))
     }
 }
 
@@ -217,7 +218,7 @@ private fun FilaLlamada(
         if (l.titular.startsWith("🏢")) return@Row
         // Reportar = bloquear en este celular y, si está vinculado, avisar a toda la empresa
         IconButton(onClick = { onReportar(l.numeroE164) }) {
-            Icon(Icons.Default.Flag, if (vinculado) "Reportar estafa a mi empresa" else "Bloquear como estafa", tint = NaranjaAcento)
+            Icon(Icons.Default.Flag, if (vinculado) "Reportar estafa a mi empresa" else "Bloquear como estafa", tint = Acento)
         }
     }
 }
