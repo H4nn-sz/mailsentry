@@ -1,5 +1,9 @@
 package pe.mailsentry.mobile.ui
 
+import pe.mailsentry.mobile.ui.tema.RojoPeligro
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.Manifest
@@ -310,6 +314,10 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = vm.mostrarPermisos && app.bienvenidaVista) { vm.cerrarPermisos() }
         BackHandler(enabled = !vm.mostrarPermisos && vm.pestana != Pestana.INICIO) { vm.pestana = Pestana.INICIO }
 
+        vm.vinculoPendiente?.let {
+            DialogoVinculo(it.servidor, vm.servidorActual, onConfirmar = vm::confirmarVinculo, onCancelar = vm::cancelarVinculo)
+        }
+
         val completo = Permiso.entries.filter { it.esencial }.all { it in concedidos }
         Scaffold(
             containerColor = FondoOscuro,
@@ -417,4 +425,24 @@ fun BarraInferior(actual: Pestana, onCambiar: (Pestana) -> Unit) {
                     indicatorColor = color.copy(alpha = 0.16f), unselectedIconColor = TextoSecundario, unselectedTextColor = TextoSecundario))
         }
     }
+}
+
+/** Confirmación antes de vincular: muestra a qué servidor irán los datos. */
+@Composable
+fun DialogoVinculo(servidor: String, actual: String?, onConfirmar: () -> Unit, onCancelar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = SuperficieOscura,
+        title = { Text("¿Vincular este celular?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Los archivos, enlaces y preguntas que revise se enviarán a este servidor:")
+                Text(servidor, color = TextoPrincipal, fontWeight = FontWeight.Bold)
+                if (actual != null && actual != servidor) Text("Reemplaza a su vínculo actual: $actual", color = RojoPeligro)
+                Text("Acepte solo si usted pidió el código en el panel de su empresa.")
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirmar) { Text("Vincular") } },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
 }

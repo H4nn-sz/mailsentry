@@ -50,6 +50,8 @@ información de la app, toque ⋮ y elija **Permitir ajustes restringidos**.
 
 1. En el panel de MailSentry abra **Celulares** y pulse **Generar código**.
 2. En la app pulse **Vincular con mi empresa** y escanee el QR.
+3. Compruebe la dirección del servidor que muestra la app y confirme. Sin esa confirmación no se conecta ni
+   guarda nada, aunque el enlace llegue desde una página web.
 
 El QR lleva la dirección del servidor y una llave propia del celular (`msm_…`). La llave:
 
@@ -85,7 +87,7 @@ En el panel, **Celulares → Directorio telefónico**, un analista o administrad
 - **Estafas:** se rechazan automáticamente en todos los celulares vinculados.
 
 Desde el celular, cualquier empleado puede **reportar** un número del historial o de **Revisar**. Al
-llegar a 2 reportes se rechaza en toda la empresa. Un número marcado como confiable no cambia por
+llegar a 2 reportes de usuarios distintos se rechaza en toda la empresa. Un número marcado como confiable no cambia por
 reportes. Los celulares descargan el directorio al abrir la app o actualizar, y funciona sin conexión.
 
 ## Compilar
