@@ -44,6 +44,11 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> list[Indicador]:
         ind.append(Indicador("LISTA_BLOQUEADA", "Remitente en lista de bloqueo",
                              f"{email} está en la lista de remitentes bloqueados de la empresa.", 100, "critica",
                              {"otro": 1.0}))
+    elif ctx.permitido(email) and not correo.autenticado and not auth_falla:
+        # Cualquiera puede escribir esa dirección en el «De:»: sin comprobación no hay trato de confianza
+        ind.append(Indicador("PERMITIDO_SIN_VERIFICAR", "Remitente de confianza sin comprobar",
+                             f"{email} está en la lista de permitidos, pero el servidor de correo no confirmó que "
+                             "el mensaje venga realmente de ahí.", 0, "info"))
     elif ctx.permitido(email) and not auth_falla:
         ind.append(Indicador("LISTA_PERMITIDA", "Remitente de confianza",
                              f"{email} está en la lista de remitentes permitidos y su autenticación es válida.",

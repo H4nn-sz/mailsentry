@@ -172,8 +172,8 @@ WhatsApp, SMS y llamadas. Se descarga desde
   confiables, que aparecen con su nombre, y estafas, que se rechazan en todos los celulares. Los
   empleados reportan estafas desde la app; con 2 reportes se bloquean para todos.
 
-Para usarla en la oficina, MailSentry debe escuchar en la red local (`host = "0.0.0.0"` en
-`config.toml`); desde fuera, con HTTPS. Detalles y compilación en [movil/README.md](movil/README.md).
+Se recomienda conectarla por HTTPS (proxy o Cloudflare Tunnel). En un Wi-Fi privado también funciona con
+`host = "0.0.0.0"` en `config.toml`, pero sin HTTPS las contraseñas viajan sin cifrar por esa red. Detalles y compilación en [movil/README.md](movil/README.md).
 
 ## VirusTotal (opcional)
 
@@ -267,7 +267,10 @@ python ventas/generar_propuesta.py "Comercial Ejemplo S.A.C." --contacto "Ana To
   API también se bloquea tras 20 intentos. No se puede averiguar qué usuarios existen por el tiempo de respuesta.
 - El primer administrador solo se crea desde el propio equipo: nadie en la red puede adueñarse de una
   instalación recién abierta.
-- Cambiar una contraseña cierra las sesiones abiertas de esa cuenta en otros equipos.
+- Cambiar una contraseña cierra las sesiones abiertas de esa cuenta en otros equipos y desvincula sus celulares.
+- Un correo malformado no detiene la vigilancia: se guarda como «sospechoso» y se sigue con el resto.
+- Un remitente «permitido» solo recibe trato de confianza si el servidor de correo comprobó que es él.
+- Los celulares tienen los mismos permisos que su usuario en el panel y un límite de consultas.
 - Protección CSRF, cabeceras estrictas (CSP sin scripts en línea, sin marcos, sin caché de páginas con
   datos), redirecciones solo internas tras el login y exportación CSV sin inyección de fórmulas.
 - Contraseñas de correo, API keys y la URL de la base se guardan **cifradas con DPAPI de Windows**
@@ -277,9 +280,10 @@ python ventas/generar_propuesta.py "Comercial Ejemplo S.A.C." --contacto "Ana To
 - Ninguna clave llega completa al navegador: el panel muestra solo sus 4 últimos caracteres. Los
   formularios de claves nunca devuelven lo que se escribió.
 - Los secretos no aceptan saltos de línea (no se pueden inyectar variables) y los webhooks no
-  pueden apuntar a la red interna.
+  pueden apuntar a la red interna ni redirigir hacia ella.
 - Revisar archivos tiene límite de 20 por usuario cada 10 minutos, y conectar buzones, de 8 intentos.
-- Con HTTPS, defina `MAILSENTRY_HTTPS=1`: cookie solo por HTTPS y HSTS.
+- Con HTTPS, defina `MAILSENTRY_HTTPS=1`: cookie solo por HTTPS, HSTS y la IP real de cada visitante (el proxy
+  debe estar en el mismo equipo; si está en otro, indique su IP en `MAILSENTRY_PROXY=192.168.1.5`).
 - El HTML de los correos nunca se muestra: solo texto plano con los enlaces desactivados (`hxxps://`).
 - Por defecto el panel solo es accesible desde la misma PC (`127.0.0.1`). Para abrirlo a la red use
   `host = "0.0.0.0"` **detrás de un proxy con HTTPS** (Caddy, IIS o Nginx).

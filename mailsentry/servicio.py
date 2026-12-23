@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
 from . import alertas, db, geoip, ia_worker, origen
@@ -122,12 +123,14 @@ def _fecha_confiable(fecha):
     return fecha
 
 
-def _registrar_empleados(s: Session, parseado: CorreoParseado, ctx: Contexto, resultado: Resultado) -> None:
+def _registrar_empleados(s: Session, parseado: CorreoParseado, ctx: Contexto, resultado: Resultado,
+                         aprender_nombres: bool) -> None:
     """Da de alta al personal automáticamente.
 
     - Los destinatarios internos (para estadísticas por persona y área).
     - El nombre de quien escribe desde un correo interno auténtico: así MailSentry aprende quién es
-      quién y puede detectar cuando alguien externo usa ese nombre, sin configuración manual.
+      quién y puede detectar cuando alguien externo usa ese nombre, sin configuración manual. Solo con
+      correos recibidos en un buzón: uno subido a mano o por la API lo puede haber escrito cualquiera.
     """
     for direccion in {*parseado.destinatarios, *parseado.cc}:
         if ctx.es_propio(direccion.rsplit("@", 1)[-1]) and not s.scalar(
@@ -136,10 +139,8 @@ def _registrar_empleados(s: Session, parseado: CorreoParseado, ctx: Contexto, re
             s.add(Empleado(email=direccion))
             s.flush()
 
-    auth = parseado.autenticacion
-    autentico = auth.get("dmarc") == "pass" or (auth.get("spf") == "pass" and auth.get("dkim") == "pass")
     nombre = parseado.remitente_nombre.strip()
-    if (autentico and nombre and "@" not in nombre and ctx.es_propio(parseado.remitente_dominio)
+    if (aprender_nombres and parseado.autenticado and nombre and "@" not in nombre and ctx.es_propio(parseado.remitente_dominio)
             and resultado.veredicto == "legitimo"):
         empleado = s.scalar(select(Empleado).where(Empleado.email == parseado.remitente_email))
         if empleado is None:
@@ -201,7 +202,8 @@ def procesar(
         _aplicar_memoria(s, correo, resultado, config)
 
         s.add(correo)
-        _registrar_empleados(s, parseado, ctx, resultado)
+        _registrar_empleados(s, parseado, ctx, resultado,
+                             aprender_nombres=fuente in ("imap", "graph", "demo") and not reportado_por)
         s.commit()
 
     log.info("Analizado: %s | %s | %s", correo.remitente_email, recortar(correo.asunto, 60), resultado.resumen())
@@ -251,17 +253,61 @@ def _aplicar_memoria(s: Session, correo: Correo, resultado: Resultado, config: C
     correo.indicadores = [i.a_dict() for i in resultado.indicadores]
 
 
+def procesar_aislado(crudo: bytes, config: Config, **opciones) -> Procesado:
+    """Como procesar(), pero un correo que no se puede analizar no detiene a los demás.
+
+    Se guarda como «sospechoso» para que una persona lo vea: suele estar malformado a propósito. Si lo que falla
+    es la base de datos, el error sí se propaga: el correo no es el problema y se reintentará.
+    """
+    try:
+        return procesar(crudo, config, **opciones)
+    except (OperationalError, InterfaceError):
+        raise
+    except Exception as error:
+        log.exception("Correo que no se pudo analizar: se marca para revisión manual")
+        return _guardar_ilegible(crudo, config, error, fuente=opciones.get("fuente", "carga"),
+                                 buzon=opciones.get("buzon"), reportado_por=opciones.get("reportado_por"))
+
+
+def _guardar_ilegible(crudo: bytes, config: Config, error: Exception, *, fuente: str, buzon: str | None,
+                      reportado_por: str | None) -> Procesado:
+    huella = hashlib.sha256(crudo).hexdigest()
+    aviso = Indicador("CORREO_ILEGIBLE", "No se pudo analizar este correo",
+                      "Está malformado y ninguna capa pudo revisarlo completo, algo que se hace a propósito para "
+                      f"esquivar filtros. No abra sus enlaces ni adjuntos ({type(error).__name__}).",
+                      max(50, config.umbral_sospechoso), "alta", {"otro": 1.0})
+    with db.sesion() as s:
+        existente = s.scalar(select(Correo).where(Correo.huella == huella))
+        if existente:
+            return Procesado(existente, False)
+        correo = Correo(
+            huella=huella, fuente=fuente, buzon=buzon, recibido_en=ahora(),
+            reportado_por=(reportado_por or "").encode("utf-8", "replace").decode("utf-8")[:320] or None,
+            remitente_nombre="", remitente_email="", remitente_dominio="", responder_a="", destinatarios="",
+            destinatario_principal="", asunto="(correo ilegible)", resumen="", texto="", urls=[], adjuntos=[],
+            autenticacion={}, indicadores=[aviso.a_dict()], puntaje=aviso.puntos, puntaje_heuristico=aviso.puntos,
+            veredicto="sospechoso", nivel_riesgo="medio", categoria="otro", analizado_en=ahora(),
+            original=db.comprimir(crudo) if config.guardar_original else None, estado="nuevo",
+        )
+        s.add(correo)
+        s.commit()
+    return Procesado(correo, True)
+
+
 def procesar_desde_buzon(crudo: bytes, config: Config, *, buzon, ctx: Contexto | None, fuente: str) -> list[Procesado]:
     """En buzones de 'reportes' se analiza el correo reenviado como adjunto, no el reenvío."""
     if buzon.tipo == "reportes":
-        externo = parsear(crudo)
-        if externo.mensajes_adjuntos:
+        try:
+            externo = parsear(crudo)
+        except Exception:
+            externo = None  # se guarda abajo como ilegible
+        if externo and externo.mensajes_adjuntos:
             return [
-                procesar(interno, config, fuente=fuente, buzon=buzon.nombre, ctx=ctx,
+                procesar_aislado(interno, config, fuente=fuente, buzon=buzon.nombre, ctx=ctx,
                          reportado_por=externo.remitente_email)
                 for interno in externo.mensajes_adjuntos
             ]
-    return [procesar(crudo, config, fuente=fuente, buzon=buzon.nombre, ctx=ctx)]
+    return [procesar_aislado(crudo, config, fuente=fuente, buzon=buzon.nombre, ctx=ctx)]
 
 
 def reanalizar(s: Session, correo: Correo, config: Config, ctx: Contexto | None = None) -> Resultado | None:
@@ -282,8 +328,12 @@ def reanalizar_todo(config: Config) -> int:
         ctx = construir_contexto(s, config)
         total = 0
         for correo in s.scalars(select(Correo).where(Correo.original.is_not(None))):
-            if reanalizar(s, correo, config, ctx):
-                total += 1
+            try:
+                total += bool(reanalizar(s, correo, config, ctx))
+            except (OperationalError, InterfaceError):
+                raise
+            except Exception:  # un correo malformado no impide reanalizar el resto
+                log.exception("No se pudo reanalizar el correo #%s", correo.id)
         s.commit()
     return total
 

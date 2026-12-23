@@ -48,6 +48,11 @@ def _sinergias(ind: list[Indicador]) -> list[Indicador]:
                                "Combina una identidad falsa o desviada con una solicitud de pago, cambio de cuenta o "
                                "favor urgente: patrón clásico de fraude del CEO.", 20, "critica",
                                {"bec": 0.6, "fraude_pagos": 0.4}))
+    if "PERMITIDO_SIN_VERIFICAR" in codigos and "KW_BEC" in codigos:
+        extra.append(Indicador("COMBO_PERMITIDO_SIN_VERIFICAR", "Pide un pago o cambio en nombre de un contacto de confianza",
+                               "Usa la dirección de un remitente permitido, no se pudo comprobar que sea él y pide "
+                               "dinero, un cambio de cuenta o un favor. Confírmelo por teléfono.", 15, "alta",
+                               {"fraude_pagos": 0.6, "bec": 0.4}))
     if ("KW_QR" in codigos or "URL_QR" in codigos) and (codigos & {"KW_CREDENCIALES", "KW_URGENCIA"} or codigos & ENLACES_FUERTES):
         extra.append(Indicador("COMBO_QR", "Código QR para iniciar sesión o reactivar la cuenta",
                                "El enlace va dentro de una imagen QR para que el celular lo abra fuera de los "

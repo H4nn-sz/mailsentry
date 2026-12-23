@@ -184,6 +184,18 @@ class NumeroEmpresa(Base):
     actualizado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
 
 
+class ReporteNumero(Base):
+    """Quién reportó cada número: varios reportes de la misma persona cuentan como uno solo."""
+
+    __tablename__ = "reportes_numero"
+    __table_args__ = (UniqueConstraint("numero_e164", "reportante"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero_e164: Mapped[str] = mapped_column(String(20), index=True)
+    reportante: Mapped[str] = mapped_column(String(80))
+    creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+
+
 class EstadoBuzon(Base):
     """Punto de avance de cada buzón vigilado (para no reanalizar correos)."""
 

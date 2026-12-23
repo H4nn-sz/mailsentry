@@ -23,7 +23,7 @@ from ..ingesta import imap, vigilante
 from ..util import a_local, ahora, desarmar_texto, zona
 from .rutas_auth import validar_password
 from .seguridad import (ROLES, cfg, direccion_publica, limitador_archivos, limitador_asistente, limitador_buzones,
-                        requiere_rol, tiene_rol)
+                        limitador_consultas, requiere_rol, tiene_rol)
 
 bp = Blueprint("panel", __name__)
 POR_PAGINA = 50
@@ -339,7 +339,7 @@ def analizar():
         for nombre, crudo in crudos:
             if not crudo:
                 continue
-            p = servicio.procesar(crudo, cfg(), fuente="carga", buzon="Carga manual", alertar=False)
+            p = servicio.procesar_aislado(crudo, cfg(), fuente="carga", buzon="Carga manual", alertar=False)
             resultados.append({"archivo": nombre, "correo": p.correo, "nuevo": p.nuevo})
         if resultados:
             with db.sesion() as s:
@@ -361,6 +361,12 @@ def verificar_link():
 
     from ..telefonia import es_posible_numero_telefono, inspeccionar_telefono
     from ..verificador import extraer_urls_de_texto, verificar_enlace
+
+    if (param_get := request.args.get("url") or request.args.get("text")) or request.method == "POST":
+        if not limitador_consultas.consumir(f"usuario:{g.usuario.id}"):
+            flash("Hizo muchas consultas seguidas. Espere unos minutos.", "error")
+            return render_template("verificar_link.html", resultado=None, resultado_tel=None,
+                                   texto_ingresado=param_get or request.form.get("url", "")), 429
 
     # Petición GET con parámetros (ej. desde el Web Share Target de un celular o enlace directo)
     param_texto = (request.args.get("url") or request.args.get("text") or "").strip()
@@ -546,6 +552,7 @@ def guardar_numero_empresa():
 @bp.post("/celulares/numeros/<int:numero_id>/quitar")
 @requiere_rol("analista")
 def quitar_numero_empresa(numero_id: int):
+    from .. import movil
     from ..db import NumeroEmpresa
 
     with db.sesion() as s:
@@ -553,6 +560,7 @@ def quitar_numero_empresa(numero_id: int):
         if n is None:
             abort(404)
         registrar_evento(s, _usuario(), "numero_empresa_quitado", n.numero_e164)
+        movil.olvidar_reportes(s, n.numero_e164)
         s.delete(n)
         s.commit()
     flash("Número quitado del directorio.", "ok")
@@ -1214,6 +1222,9 @@ def crear_usuario():
 @bp.post("/usuarios/<int:usuario_id>")
 @requiere_rol("admin")
 def editar_usuario(usuario_id: int):
+    from .. import movil
+
+    aviso = "Usuario actualizado."
     with db.sesion() as s:
         u = s.get(Usuario, usuario_id) or abort(404)
         accion = request.form.get("accion")
@@ -1232,6 +1243,8 @@ def editar_usuario(usuario_id: int):
                 flash(error, "error")
                 return redirect(url_for("panel.usuarios"))
             u.password_hash = generate_password_hash(request.form["password"])
+            if revocados := movil.revocar_de_usuario(s, u.id):
+                aviso = f"Contraseña cambiada. Se desvincularon {revocados} celular(es): vuelva a vincularlos."
             if u.id == g.usuario.id:  # las demás sesiones de esa cuenta se cierran; esta sigue
                 from .seguridad import huella_sesion
 
@@ -1240,5 +1253,5 @@ def editar_usuario(usuario_id: int):
             abort(400)
         registrar_evento(s, _usuario(), f"usuario_{accion}", u.usuario)
         s.commit()
-    flash("Usuario actualizado.", "ok")
+    flash(aviso, "ok")
     return redirect(url_for("panel.usuarios"))

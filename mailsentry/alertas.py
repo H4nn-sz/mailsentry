@@ -13,6 +13,16 @@ from .deteccion.modelos import CATEGORIAS, NIVELES as NOMBRES_NIVEL
 log = logging.getLogger(__name__)
 
 
+class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
+    """Un destino público no puede desviar la alerta hacia la red interna."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_abridor = urllib.request.build_opener(_SinRedirecciones)
+
+
 def _enviar(url: str, cuerpo: dict) -> None:
     import re
 
@@ -23,7 +33,7 @@ def _enviar(url: str, cuerpo: dict) -> None:
         raise ValueError("el webhook no apunta a un servidor público por https")
     peticion = urllib.request.Request(url, data=json.dumps(cuerpo).encode("utf-8"),
                                       headers={"Content-Type": "application/json"})
-    urllib.request.urlopen(peticion, timeout=15).close()
+    _abridor.open(peticion, timeout=15).close()
 
 
 def _enviar_sin_fallar(url: str, cuerpo: dict) -> None:

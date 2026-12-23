@@ -11,6 +11,9 @@ import io
 import logging
 
 log = logging.getLogger(__name__)
+# Solo formatos comunes: los raros (XBM, MSP, EPS, TIFF, JPEG 2000…) no se usan para enviar códigos QR y sus
+# lectores son los que más fallos de seguridad tienen
+FORMATOS = ("PNG", "JPEG", "GIF", "WEBP", "BMP")
 
 try:
     from PIL import Image
@@ -27,9 +30,9 @@ def decodificar_imagen(datos_imagen: bytes) -> list[str]:
     try:
         from PIL import Image
         Image.MAX_IMAGE_PIXELS = 20_000_000
-        img = Image.open(io.BytesIO(datos_imagen))
+        img = Image.open(io.BytesIO(datos_imagen), formats=FORMATOS)
         img.verify()
-        img = Image.open(io.BytesIO(datos_imagen))
+        img = Image.open(io.BytesIO(datos_imagen), formats=FORMATOS)
         if img.width * img.height > 20_000_000:
             return []
         if img.mode not in ("L", "RGB"):

@@ -63,6 +63,7 @@ def revisar(buzon: Buzon, config: Config) -> dict:
         _guardar_estado(buzon.nombre, error=resumen["error"])
         return resumen
 
+    cursor = None  # hasta dónde se llegó, para no perder el avance si algo falla a la mitad
     usuario = urllib.parse.quote(buzon.usuario)
     carpeta = urllib.parse.quote(buzon.carpeta if buzon.carpeta.upper() != "INBOX" else "inbox")
     try:
@@ -83,7 +84,13 @@ def revisar(buzon: Buzon, config: Config) -> dict:
         while url and resumen["procesados"] < config.lote_maximo:
             pagina = _pedir(buzon, url)
             for mensaje in pagina.get("value", []):
-                crudo = _pedir(buzon, f"{GRAPH}/users/{usuario}/messages/{mensaje['id']}/$value", crudo=True)
+                try:
+                    crudo = _pedir(buzon, f"{GRAPH}/users/{usuario}/messages/{mensaje['id']}/$value", crudo=True)
+                except urllib.error.HTTPError as error:
+                    if error.code != 404:
+                        raise
+                    cursor = mensaje["receivedDateTime"]  # lo borraron o movieron mientras se revisaba
+                    continue
                 for p in procesar_desde_buzon(crudo, config, buzon=buzon, ctx=ctx, fuente="graph"):
                     resumen["procesados"] += int(p.nuevo)
                     if p.correo.veredicto_efectivo == "phishing":
@@ -101,10 +108,10 @@ def revisar(buzon: Buzon, config: Config) -> dict:
     except urllib.error.HTTPError as error:
         detalle = error.read().decode("utf-8", errors="ignore")[:300]
         resumen["error"] = f"Graph HTTP {error.code}: {detalle}"
-        _guardar_estado(buzon.nombre, error=resumen["error"])
+        _guardar_estado(buzon.nombre, cursor_fecha=cursor, procesados=resumen["procesados"], error=resumen["error"])
     except Exception as error:
         resumen["error"] = str(error)[:500]
-        _guardar_estado(buzon.nombre, error=resumen["error"])
+        _guardar_estado(buzon.nombre, cursor_fecha=cursor, procesados=resumen["procesados"], error=resumen["error"])
     if resumen["error"]:
         log.error("Buzón %s: %s", buzon.nombre, resumen["error"])
     return resumen

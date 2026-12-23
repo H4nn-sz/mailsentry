@@ -80,13 +80,14 @@ def cmd_iniciar(args) -> None:
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{puerto}"
     print(f"\n  MailSentry {__version__} · {config.empresa_nombre}\n  Panel: {url}\n  (Ctrl+C para detener)\n")
     if host in ("0.0.0.0", "::"):
-        print("  ATENCIÓN: el panel es visible en la red local. Úselo detrás de HTTPS (ver README).\n")
+        print("  ATENCIÓN: el panel es visible en la red local y sin HTTPS las contraseñas viajan sin cifrar (ver README).\n")
     if config.abrir_navegador and not args.sin_navegador:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     try:
         from waitress import serve
 
-        serve(app, host=host, port=puerto, threads=8)
+        # Las cabeceras de proxy se conservan: el panel las usa para saber si la visita no es de esta PC
+        serve(app, host=host, port=puerto, threads=8, clear_untrusted_proxy_headers=False)
     except ImportError:
         app.run(host=host, port=puerto)
 
@@ -245,6 +246,7 @@ def cmd_crear_usuario(args) -> None:
     from sqlalchemy import select
     from werkzeug.security import generate_password_hash
 
+    from mailsentry import movil
     from mailsentry.db import Usuario
     from mailsentry.web.rutas_auth import validar_password
 
@@ -257,7 +259,8 @@ def cmd_crear_usuario(args) -> None:
         usuario = s.scalar(select(Usuario).where(Usuario.usuario == args.usuario.lower()))
         if usuario:
             usuario.password_hash, usuario.rol, usuario.activo = generate_password_hash(password), args.rol, True
-            print(f"Usuario {args.usuario} actualizado.")
+            movil.revocar_de_usuario(s, usuario.id)
+            print(f"Usuario {args.usuario} actualizado. Sus celulares se desvincularon.")
         else:
             s.add(Usuario(usuario=args.usuario.lower(), rol=args.rol, password_hash=generate_password_hash(password)))
             print(f"Usuario {args.usuario} creado con rol {args.rol}.")

@@ -101,7 +101,11 @@ class TestMovil(unittest.TestCase):
         self.assertEqual(r1.get_json(), {"numero": "+51912345678", "tipo": "estafa", "nombre": "Falso BCP",
                                          "reportes": 1, "bloquear": False})
         r2 = api.post("/api/v1/telefonos/reportar", headers=cab, json={"numero": "912345678"}).get_json()
-        self.assertTrue(r2["bloquear"])  # segundo reporte: se rechaza en todos los celulares
+        self.assertEqual((r2["reportes"], r2["bloquear"]), (1, False))  # la misma persona cuenta una sola vez
+        with db.sesion() as s:
+            n = movil.reportar_numero(s, "912345678", "", "otra persona", reportante="usuario:99")
+            self.assertTrue(movil.numero_a_dict(n)["bloquear"])  # segunda persona: se rechaza en todos los celulares
+            s.commit()
         tel = api.post("/api/v1/verificar-telefono", headers=cab, json={"numero": "912345678"}).get_json()
         self.assertEqual(tel["veredicto"], "peligroso")
         # Un reporte no pisa un número que la empresa marcó como confiable

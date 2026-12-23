@@ -44,6 +44,7 @@ def revisar(buzon: Buzon, config: Config) -> dict:
         _guardar_estado(buzon.nombre, error=resumen["error"])
         return resumen
 
+    validez = ultimo = None  # hasta dónde se llegó, para no perder el avance si algo falla a la mitad
     try:
         with imaplib.IMAP4_SSL(buzon.servidor, buzon.puerto, ssl_context=ssl.create_default_context(), timeout=60) as m:
             m.login(buzon.usuario, buzon.password)
@@ -81,11 +82,12 @@ def revisar(buzon: Buzon, config: Config) -> dict:
                 ultimo = max(ultimo, uid)
 
             _guardar_estado(buzon.nombre, uidvalidity=validez, ultimo_uid=ultimo, procesados=resumen["procesados"])
-    except (imaplib.IMAP4.error, OSError, RuntimeError) as error:
+    except Exception as error:  # noqa: BLE001 - un buzón con problemas no detiene a los demás
         mensaje = re.sub(r"\s+", " ", str(error))[:500]
         log.error("Buzón %s: %s", buzon.nombre, mensaje)
         resumen["error"] = mensaje
-        _guardar_estado(buzon.nombre, error=mensaje)
+        _guardar_estado(buzon.nombre, uidvalidity=validez if ultimo else None, ultimo_uid=ultimo or None,
+                        procesados=resumen["procesados"], error=mensaje)
     return resumen
 
 

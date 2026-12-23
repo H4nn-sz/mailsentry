@@ -39,9 +39,10 @@
       <li>Escanee el código con la app. Listo.</li>
     </ol>
     {% if solo_este_equipo %}
-    <p class="aviso-red"><b>Antes:</b> MailSentry solo acepta conexiones desde esta PC. Para que el celular llegue
-      por el Wi-Fi de la oficina, en <code>config.toml</code> ponga <code>host = "0.0.0.0"</code> en la sección
-      <code>[servidor]</code> y reinicie MailSentry. Fuera de la oficina use HTTPS (por ejemplo, Cloudflare Tunnel).</p>
+    <p class="aviso-red"><b>Antes:</b> MailSentry solo acepta conexiones desde esta PC. Lo más seguro es publicarlo
+      con HTTPS (por ejemplo, Cloudflare Tunnel). Para usarlo solo por el Wi-Fi de la oficina, en <code>config.toml</code>
+      ponga <code>host = "0.0.0.0"</code> en la sección <code>[servidor]</code> y reinicie MailSentry: esa conexión no va
+      cifrada, así que hágalo solo en una red privada con clave y sin invitados.</p>
     {% endif %}
     <form method="post" action="{{ url_for('panel.vincular_celular') }}" autocomplete="off">
       {{ csrf_input() }}

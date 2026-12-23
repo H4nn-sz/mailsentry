@@ -18,7 +18,8 @@ from .. import __version__, db, estadisticas, movil, servicio
 from ..db import Correo, Usuario
 from ..deteccion.modelos import CATEGORIAS
 from ..util import ahora
-from .seguridad import cfg, limitador_api, limitador_archivos, limitador_asistente
+from .seguridad import (ROLES, cfg, limitador_api, limitador_archivos, limitador_asistente, limitador_consultas,
+                        limitador_reportes)
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -26,14 +27,10 @@ bp = Blueprint("api", __name__, url_prefix="/api/v1")
 @bp.before_request
 def _autenticar():
     ip = request.remote_addr or "?"
-    if limitador_api.bloqueado(ip):
-        return jsonify(error="demasiados intentos, espere unos minutos"), 429
     enviado = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     g.api_dispositivo = None
-    g.api_usuario = "api"
-    token = cfg().api_token
-    if enviado and token and hmac.compare_digest(enviado.encode(), token.encode()):
-        return None
+    g.api_usuario = g.api_cuenta = "api"
+    g.api_rol = "admin"  # el token de integración lo define quien administra el servidor
     if enviado.startswith(movil.PREFIJO_TOKEN):
         with db.sesion() as s:
             dispositivo = movil.buscar(s, enviado)
@@ -41,9 +38,22 @@ def _autenticar():
             if dispositivo and usuario and usuario.activo:
                 g.api_dispositivo = {"id": dispositivo.id, "nombre": dispositivo.nombre}
                 g.api_usuario = f"{usuario.usuario} (celular {dispositivo.nombre})"[:80]
-                return None
+                g.api_cuenta, g.api_rol = f"usuario:{usuario.id}", usuario.rol
+                return None  # antes del límite de abajo: los fallos de otro equipo de la red no lo afectan
+    if limitador_api.bloqueado(ip):
+        return jsonify(error="demasiados intentos, espere unos minutos"), 429
+    token = cfg().api_token
+    if enviado and token and hmac.compare_digest(enviado.encode(), token.encode()):
+        return None
     limitador_api.fallo(ip)
     abort(401)
+
+
+def _consulta_limitada(limitador=limitador_consultas):
+    """Respuesta 429 si un celular consulta demasiado (protege el servidor y la cuota de VirusTotal)."""
+    if g.api_dispositivo and not limitador.consumir(g.api_cuenta):
+        return jsonify(error="Hizo muchas consultas seguidas. Espere unos minutos."), 429
+    return None
 
 
 def _registrar(accion: str, detalle: str) -> None:
@@ -84,19 +94,24 @@ def _correo_json(c: Correo) -> dict:
 @bp.post("/analizar")
 def analizar():
     """Recibe un correo crudo (cuerpo message/rfc822) o JSON {"eml_base64": "...", "buzon": "..."}."""
+    if ROLES.get(g.api_rol, -1) < ROLES["analista"]:  # el mismo permiso que pide el panel
+        return jsonify(error="Su usuario no tiene permiso para analizar correos."), 403
+    if limite := _consulta_limitada():
+        return limite
     if request.is_json:
-        datos = request.get_json(silent=True) or {}
+        datos = request.get_json(silent=True)
+        datos = datos if isinstance(datos, dict) else {}
         try:
             crudo = base64.b64decode(datos.get("eml_base64", ""), validate=True)
-        except (binascii.Error, ValueError):
+        except (binascii.Error, ValueError, TypeError):
             return jsonify(error="eml_base64 inválido"), 400
-        buzon = datos.get("buzon") or "API"
+        buzon = str(datos.get("buzon") or "API")[:120]
     else:
         crudo = request.get_data()
-        buzon = request.args.get("buzon") or "API"
+        buzon = (request.args.get("buzon") or "API")[:120]
     if not crudo:
         return jsonify(error="correo vacío"), 400
-    p = servicio.procesar(crudo, cfg(), fuente="api", buzon=buzon)
+    p = servicio.procesar_aislado(crudo, cfg(), fuente="api", buzon=buzon)
     return jsonify(nuevo=p.nuevo, correo=_correo_json(p.correo)), 201 if p.nuevo else 200
 
 
@@ -117,6 +132,8 @@ def estadisticas_api():
 @bp.post("/verificar")
 def verificar():
     """Verifica si una URL o código QR es seguro o malicioso."""
+    if limite := _consulta_limitada():
+        return limite
     url = ""
     es_qr = False
     datos_crudos = None
@@ -156,6 +173,8 @@ def verificar():
 @bp.post("/verificar-telefono")
 def verificar_telefono():
     """Inspecciona un número telefónico para identificar país, operador y riesgos (Wangiri)."""
+    if limite := _consulta_limitada():
+        return limite
     numero = ""
     if request.is_json:
         payload = request.get_json(silent=True)
@@ -193,10 +212,13 @@ def telefonos():
 
 @bp.post("/telefonos/reportar")
 def reportar_telefono():
+    if limite := _consulta_limitada(limitador_reportes):
+        return limite
     payload = request.get_json(silent=True)
     payload = payload if isinstance(payload, dict) else {}
     with db.sesion() as s:
-        n = movil.reportar_numero(s, str(payload.get("numero") or ""), str(payload.get("motivo") or ""), g.api_usuario)
+        n = movil.reportar_numero(s, str(payload.get("numero") or ""), str(payload.get("motivo") or ""), g.api_usuario,
+                                  reportante=g.api_cuenta)
         if n is None:
             return jsonify(error="Número de teléfono no válido"), 400
         datos = movil.numero_a_dict(n)

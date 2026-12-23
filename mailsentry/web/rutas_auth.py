@@ -9,11 +9,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .. import db
 from ..db import Usuario, registrar_evento
 from ..util import ahora
-import ipaddress
 import os
 from urllib.parse import urlsplit
 
-from .seguridad import huella_sesion, limitador, limitador_usuario
+from .seguridad import es_visita_local, huella_sesion, limitador, limitador_usuario
 
 bp = Blueprint("auth", __name__)
 LARGO_MINIMO = 10
@@ -48,13 +47,6 @@ def _destino_seguro(siguiente: str | None) -> str:
                 and not any(ord(c) < 32 for c in siguiente):
             return siguiente
     return url_for("panel.inicio")
-
-
-def _desde_este_equipo() -> bool:
-    try:
-        return ipaddress.ip_address(request.remote_addr or "").is_loopback
-    except ValueError:
-        return False
 
 
 def _iniciar_sesion(usuario: Usuario) -> None:
@@ -108,7 +100,7 @@ def configuracion_inicial():
             return redirect(url_for("auth.login"))
         # Mientras no hay administrador, solo se puede crear desde el propio equipo: si el panel quedó
         # expuesto en la red, nadie más puede adelantarse y adueñarse de la instalación
-        if not _desde_este_equipo() and os.environ.get("MAILSENTRY_SETUP_REMOTO") != "1":
+        if not es_visita_local() and os.environ.get("MAILSENTRY_SETUP_REMOTO") != "1":
             return render_template("error.html", codigo=403, mensaje=(
                 "Por seguridad, el primer administrador se crea desde el mismo equipo donde corre MailSentry "
                 "(http://127.0.0.1). Luego podrá ingresar desde otros equipos.")), 403

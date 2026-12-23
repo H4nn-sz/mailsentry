@@ -22,7 +22,12 @@ def revisar_todos(config: Config) -> list[dict]:
             if not buzon.activo:
                 continue
             modulo = graph if buzon.conexion == "graph" else imap
-            resultado = modulo.revisar(buzon, config)
+            try:
+                resultado = modulo.revisar(buzon, config)
+            except Exception as error:  # noqa: BLE001 - los demás buzones se revisan igual
+                log.exception("Error inesperado en el buzón %s", buzon.nombre)
+                resultado = {"buzon": buzon.nombre, "procesados": 0, "amenazas": 0, "movidos": 0,
+                             "error": f"Error inesperado ({type(error).__name__})"}
             log.info("Buzón %s: %s nuevos, %s amenazas", buzon.nombre, resultado["procesados"], resultado["amenazas"])
             resultados.append(resultado)
         return resultados

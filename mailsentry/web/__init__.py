@@ -13,7 +13,7 @@ from ..config import Config
 from ..db import Usuario
 from ..deteccion.modelos import CATEGORIAS, ESTADOS, NIVELES, VEREDICTOS
 from ..util import a_local, desarmar_texto, desarmar_url, zona
-from .seguridad import NOMBRES_ROL, cfg, huella_sesion, tiene_rol, token_csrf, verificar_csrf
+from .seguridad import NOMBRES_ROL, ProxyDeConfianza, cfg, huella_sesion, tiene_rol, token_csrf, verificar_csrf
 
 RUTAS_PUBLICAS = {"auth.login", "auth.configuracion_inicial", "static", "manifest", "service_worker"}
 
@@ -34,6 +34,9 @@ def crear_app(config: Config) -> Flask:
     https = os.environ.get("MAILSENTRY_HTTPS") == "1"
     if https:
         app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_NAME="__Host-mailsentry")
+    proxy = os.environ.get("MAILSENTRY_PROXY", "").strip()
+    if https or proxy:
+        app.wsgi_app = ProxyDeConfianza(app.wsgi_app, {p.strip() for p in proxy.split(",")})
     app.config["MAX_QR_CONTENT_LENGTH"] = 5 * 1024 * 1024
     app.extensions["mailsentry"] = config
     tz = zona(config.zona_horaria)

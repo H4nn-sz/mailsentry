@@ -4,7 +4,7 @@ Detector de phishing para tu correo. Revisa tu bandeja en **solo lectura**: no m
 
 ## 1. Instalar
 
-1. Haz doble clic en **`Instalar-MailSentry-1.1.0.exe`**. Si ya tenías una versión anterior, instálala
+1. Haz doble clic en **`Instalar-MailSentry-1.1.1.exe`**. Si ya tenías una versión anterior, instálala
    encima: tus datos se conservan.
 2. Si Windows muestra «Windows protegió su PC» (el programa aún no está firmado digitalmente):
    pulsa **Más información → Ejecutar de todos modos**.
@@ -44,9 +44,13 @@ La contraseña queda guardada cifrada y solo en tu PC. Puedes revocarla cuando q
 - **Antivirus**: revisa un archivo que te llegó (WhatsApp, USB, descarga) sin abrirlo.
 - **Asistente IA**: responde tus dudas. Para respuestas redactadas por una IA en tu PC (opcional) instala
   [Ollama](https://ollama.com/download) y pulsa **Instalar IA** (descarga de unos 2.5 GB).
-- **Celulares**: vincula la app MailSentry Mobile con un código QR. Para que el celular llegue por el Wi-Fi,
-  en `%LOCALAPPDATA%\MailSentry\config.toml` pon `host = "0.0.0.0"` en `[servidor]` y reinicia MailSentry.
-  Hazlo solo en una red de confianza.
+- **Celulares**: vincula la app MailSentry Mobile con un código QR. El celular llega al panel de dos formas:
+  - **Con HTTPS (recomendada):** un túnel o proxy, por ejemplo Cloudflare Tunnel hacia `http://127.0.0.1:8050`.
+    Crea antes tu usuario y define la variable de entorno `MAILSENTRY_HTTPS=1`. No hace falta tocar `host`.
+  - **Solo Wi-Fi, sin cifrar:** en `%LOCALAPPDATA%\MailSentry\config.toml` pon `host = "0.0.0.0"` en
+    `[servidor]` y reinicia. Otra persona conectada a ese Wi-Fi podría capturar tu contraseña: úsalo solo en
+    una red privada, con clave y sin invitados.
+- Al cambiar la contraseña de un usuario, sus celulares se desvinculan y hay que volver a vincularlos.
 
 ## Si algo falla
 

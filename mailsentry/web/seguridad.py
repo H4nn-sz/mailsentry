@@ -11,6 +11,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import abort, current_app, g, redirect, request, session, url_for
 
@@ -117,6 +118,9 @@ limitador_asistente = LimitadorIntentos(maximo=30, ventana=300)  # consultas al 
 limitador_buzones = LimitadorIntentos(maximo=8, ventana=600)
 # Revisar archivos: cada uno ocupa a Defender y gasta cuota de VirusTotal/abuse.ch
 limitador_archivos = LimitadorIntentos(maximo=20, ventana=600)
+# Enlaces, teléfonos y correos: uso normal holgado, pero una cuenta no puede agotar la cuota de VirusTotal
+limitador_consultas = LimitadorIntentos(maximo=60, ventana=300)
+limitador_reportes = LimitadorIntentos(maximo=20, ventana=600)  # números reportados desde los celulares
 
 
 def huella_sesion(password_hash: str) -> str:
@@ -124,10 +128,44 @@ def huella_sesion(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
 
 
+#: Cabeceras que agrega un proxy o túnel (Caddy, Nginx, IIS, Cloudflare): delatan que la visita no es de esta PC
+CABECERAS_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP", "Forwarded",
+                   "CF-Connecting-IP", "Via")
+
+
+def es_visita_local() -> bool:
+    """La petición la hizo un navegador de este mismo equipo, sin pasar por un proxy ni usar otro nombre."""
+    if any(request.headers.get(c) for c in CABECERAS_PROXY):
+        return False
+    nombre = urlsplit(f"//{request.host}").hostname or ""
+    try:
+        return ipaddress.ip_address(request.remote_addr or "").is_loopback and (
+            nombre == "localhost" or ipaddress.ip_address(nombre).is_loopback)
+    except ValueError:
+        return False
+
+
+class ProxyDeConfianza:
+    """Toma la IP real del visitante de X-Forwarded-For, solo si la conexión viene del proxy configurado.
+
+    Sin esto, detrás de un proxy todos parecen venir de la misma IP: uno solo podría bloquear el ingreso de
+    los demás y la bitácora no serviría para saber quién entró.
+    """
+
+    def __init__(self, app, proxies: set[str]) -> None:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        self.app, self.proxies = app, proxies
+        self.con_proxy = ProxyFix(app, x_for=1, x_proto=1)
+
+    def __call__(self, entorno, responder):
+        ip = entorno.get("REMOTE_ADDR", "")
+        confiable = ip in self.proxies or ip.startswith("127.") or ip == "::1"
+        return (self.con_proxy if confiable else self.app)(entorno, responder)
+
+
 def direccion_publica(url: str) -> bool:
     """True si la URL apunta a un servidor público (evita que el panel se use para atacar la red interna)."""
-    from urllib.parse import urlsplit
-
     try:
         host = urlsplit(url).hostname or ""
         direcciones = {info[4][0] for info in socket.getaddrinfo(host, None)}

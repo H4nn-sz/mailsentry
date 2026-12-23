@@ -23,6 +23,7 @@ from .modelos import Indicador
 
 log = logging.getLogger(__name__)
 MALWARE = {"malware": 1.0}
+MAX_ANTIVIRUS = 15  # adjuntos por correo que pasan por el antivirus
 RE_CLAVE = re.compile(r"\b(?:clave|contrasena|password|pass|pwd|codigo)\b\s*[:=]?\s*\S+")
 RE_HTML_ACTIVO = re.compile(rb"<form|type=[\"']?password|atob\(|window\.location|document\.write\(|eval\(|fetch\(", re.I)
 
@@ -173,9 +174,10 @@ def analizar(correo: CorreoParseado, ctx: Contexto) -> list[Indicador]:
     # Antivirus: Microsoft Defender sobre el contenido y MalwareBazaar por la huella (ver antivirus.py)
     antivirus = getattr(ctx, "antivirus", None)
     if antivirus is not None:
-        for adj in correo.adjuntos[:10]:
-            if not adj.contenido or adj.tipo_mime == "message/rfc822":
-                continue
+        # Lo más peligroso primero: así diez imágenes de relleno no dejan al virus fuera del límite
+        revisables = [a for a in correo.adjuntos if a.contenido and a.tipo_mime != "message/rfc822"]
+        revisables.sort(key=lambda a: (-sum(i.puntos for i in _analizar_adjunto(a)), a.tipo_mime.startswith("image/")))
+        for adj in revisables[:MAX_ANTIVIRUS]:
             try:
                 hallazgos = antivirus.revisar(adj.contenido, adj.sha256)
             except Exception as error:  # un motor caído no detiene el análisis del correo
