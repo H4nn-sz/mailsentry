@@ -216,3 +216,29 @@ ol.pasos { list-style: none; padding: 0; margin: 0; }
 }
 @media (max-width: 1100px) { .rejilla.cuatro.planes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .rejilla.cuatro.planes, .rejilla.cuatro.funciones { grid-template-columns: 1fr; } }
+
+/* Páginas legales */
+.nav-volver { margin-left: auto; }
+.legal { max-width: 800px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 48px) 0; }
+.legal h1 { font-size: clamp(30px, 4vw, 44px); margin-bottom: 8px; }
+.legal h2 { font-size: 21px; margin: 40px 0 10px; }
+.legal p, .legal li, .legal td { color: var(--texto-2); }
+.legal b { color: #fff; }
+.legal .muted { color: var(--texto-3); }
+.legal ul { padding-left: 20px; display: grid; gap: 7px; }
+.legal a { overflow-wrap: anywhere; }
+.legal-tabla { overflow-x: auto; border: 1px solid var(--borde); border-radius: 12px; }
+.legal table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14.5px; }
+.legal th, .legal td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--borde); }
+.legal tr:last-child td { border-bottom: 0; }
+.legal-borrador { border: 1px solid var(--calor); border-radius: 10px; padding: 10px 14px; margin: 0 0 32px; }
+.completar { background: var(--calor); color: #fff; padding: 1px 6px; border-radius: 4px; }
+@media (max-width: 600px) {
+  .legal table { min-width: 0; }
+  .legal thead { display: none; }
+  .legal td { display: block; border: 0; padding: 4px 14px; }
+  .legal td:first-child { color: #fff; font-weight: 600; padding-top: 14px; }
+  .legal td:last-child { padding-bottom: 14px; }
+  .legal tr { display: block; border-bottom: 1px solid var(--borde); }
+  .legal tr:last-child { border-bottom: 0; }
+}
