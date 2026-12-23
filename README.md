@@ -1,5 +1,7 @@
 # MailSentry · Protección contra phishing y malware para empresas
 
+[![Pruebas](https://github.com/H4nn-sz/mailsentry/actions/workflows/pruebas.yml/badge.svg)](https://github.com/H4nn-sz/mailsentry/actions/workflows/pruebas.yml)
+
 **Página del producto:** https://h4nn-sz.github.io/mailsentry/
 
 Programa en Python que vigila los correos de la empresa, detecta phishing con un motor de
