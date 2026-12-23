@@ -23,8 +23,8 @@ android {
         applicationId = "pe.mailsentry.mobile"
         minSdk = 29 // Android 10+: CallScreeningService nativo moderno
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.4.3"
+        versionCode = 10
+        versionName = "1.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

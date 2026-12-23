@@ -3,6 +3,7 @@ package pe.mailsentry.mobile.datos.remotos
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -233,17 +234,20 @@ class ClienteMailSentry(private val servidor: String, private val token: String)
             return validarServidor(servidor).map { it to token }
         }
 
-        /** Solo https, o http dentro de la red privada de la oficina. */
+        /**
+         * Solo https, o http dentro de la red privada de la oficina. Se valida con el mismo lector de
+         * direcciones que usa la conexión (OkHttp), para que lo que se muestra sea a donde se conecta.
+         */
         fun validarServidor(servidor: String): Result<String> {
-            val uri = try { Uri.parse(servidor) } catch (_: Exception) { null }
-            val host = uri?.host.orEmpty()
-            if (uri == null || host.isBlank() || uri.scheme !in setOf("http", "https")) {
+            val url = servidor.toHttpUrlOrNull()
+            // «https://empresa.pe@otro.com» conecta a otro.com: no se admiten usuario, parámetros ni «\\»
+            if (url == null || '\\' in servidor || '@' in servidor || url.query != null || url.fragment != null) {
                 return Result.failure(ErrorServidor("La dirección del servidor no es válida."))
             }
-            if (uri.scheme == "http" && !esRedPrivada(host)) {
+            if (!url.isHttps && !esRedPrivada(url.host)) {
                 return Result.failure(ErrorServidor("Fuera de la oficina el servidor debe usar https:// para proteger su llave."))
             }
-            return Result.success(servidor.trimEnd('/'))
+            return Result.success(url.toString().trimEnd('/'))
         }
 
         fun esRedPrivada(host: String): Boolean {

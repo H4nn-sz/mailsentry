@@ -16,6 +16,7 @@ import pe.mailsentry.mobile.datos.remotos.ErrorServidor
 import pe.mailsentry.mobile.datos.remotos.InfoServidor
 import pe.mailsentry.mobile.datos.remotos.ResultadoArchivo
 import pe.mailsentry.mobile.datos.remotos.ResultadoEnlace
+import pe.mailsentry.mobile.datos.seguro.Boveda
 import pe.mailsentry.mobile.dominio.gestor.AnalizadorArchivos
 import pe.mailsentry.mobile.dominio.gestor.AnalizadorEnlaces
 import pe.mailsentry.mobile.dominio.gestor.AnalizadorMensajes
@@ -119,41 +120,72 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
 
     // ------------------------------------------------------------------ vinculación
 
+    /** Vinculación leída de un QR o enlace, a la espera de que el usuario la confirme. */
+    var vinculoPendiente by mutableStateOf<Boveda.Vinculo?>(null)
+        private set
+
+    /** Dirección del servidor con el que está vinculado ahora, para avisar antes de reemplazarlo. */
+    val servidorActual: String? get() = app.boveda.leer()?.servidor
+
+    /**
+     * Cualquier página web puede abrir un enlace mailsentry://vincular, así que aquí solo se lee:
+     * no se contacta al servidor ni se guarda nada hasta [confirmarVinculo].
+     */
     fun vincular(textoQr: String) {
+        if (cargando || vinculoPendiente != null) return // otro enlace no puede cambiar lo que se está confirmando
         ClienteMailSentry.leerVinculo(textoQr).fold(
             onSuccess = { (servidor, token) ->
-                viewModelScope.launch {
-                    cargando = true
-                    try {
-                        val datos = ClienteMailSentry(servidor, token).yo() // confirma que la llave funciona
-                        app.boveda.guardar(servidor, token)
-                        vinculado = true
-                        info = datos
-                        errorServidor = null
-                        mensaje = "Listo: celular vinculado con ${datos.empresa}."
-                        refrescar()
-                    } catch (e: ErrorServidor) {
-                        mensaje = e.message
-                    } finally {
-                        cargando = false
-                    }
-                }
+                mostrarPermisos = false
+                vinculoPendiente = Boveda.Vinculo(servidor, token)
             },
             onFailure = { mensaje = it.message },
         )
     }
 
+    fun cancelarVinculo() {
+        vinculoPendiente = null
+    }
+
+    fun confirmarVinculo() {
+        val nuevo = vinculoPendiente ?: return
+        vinculoPendiente = null
+        cargando = true
+        viewModelScope.launch {
+            try {
+                val datos = ClienteMailSentry(nuevo.servidor, nuevo.token).yo() // confirma que la llave funciona
+                olvidarEmpresa() // nada del servidor anterior pasa al nuevo
+                app.boveda.guardar(nuevo.servidor, nuevo.token)
+                vinculado = true
+                info = datos
+                mensaje = "Listo: celular vinculado con ${datos.empresa}."
+                refrescar()
+            } catch (e: ErrorServidor) {
+                mensaje = e.message
+            } finally {
+                cargando = false
+            }
+        }
+    }
+
+    /** Borra lo que llegó del servidor de la empresa: correos, conversación y directorio telefónico. */
+    private suspend fun olvidarEmpresa() {
+        info = null
+        errorServidor = null
+        amenazas = emptyList()
+        detalle = null
+        chat.clear()
+        app.repositorio.olvidarDirectorio()
+    }
+
     fun desvincular() {
         app.boveda.borrar()
         vinculado = false
-        info = null
-        amenazas = emptyList()
-        chat.clear()
-        viewModelScope.launch { app.repositorio.olvidarDirectorio() }
+        viewModelScope.launch { olvidarEmpresa() }
         mensaje = "Celular desvinculado. Para quitarle el acceso del todo, desvincúlelo también en el panel."
     }
 
     fun refrescar() {
+        val vinculo = app.boveda.leer()
         val cliente = app.cliente() ?: return
         viewModelScope.launch {
             cargando = true
@@ -164,9 +196,12 @@ class AppViewModel(aplicacion: Application) : AndroidViewModel(aplicacion) {
                 app.repositorio.sincronizarDirectorio()
             } catch (e: ErrorServidor) {
                 errorServidor = e.message
-                if (e.codigo == 401) {
+                // El panel quitó el acceso (o cambió la contraseña del usuario que vinculó el celular)
+                if (e.codigo == 401 && app.boveda.leer() == vinculo) {
                     app.boveda.borrar()
                     vinculado = false
+                    olvidarEmpresa()
+                    mensaje = e.message
                 }
             } finally {
                 cargando = false
